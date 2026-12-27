@@ -16,3 +16,7 @@ mobile development. Swap herbs, mushrooms, berries and pinecones to match
 1. `npm install`
 2. `npx expo start`
 3. Install **Expo Go** on iPhone, scan the QR code, play.
+
+## Credits
+Sounds are from [SFXMint](https://sfxmint.com), licensed CC0 1.0 (public domain).
+Each file is listed in [assets/sounds/CREDITS.md](assets/sounds/CREDITS.md).

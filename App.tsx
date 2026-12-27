@@ -3,13 +3,18 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
+import { useGameSounds } from './src/audio/useGameSounds';
 import { Board } from './src/components/Board';
+import { Button } from './src/components/Button';
 import { createBoard, playSwap, Position } from './src/game/board';
+import { matchSound } from './src/game/matchSound';
 
 export default function App() {
   const [board, setBoard] = useState(() => createBoard());
   const [score, setScore] = useState(0);
   const [moves, setMoves] = useState(0);
+  const [gameNumber, setGameNumber] = useState(1);
+  const { muted, toggleMuted, play } = useGameSounds();
 
   function handleSwap(a: Position, b: Position) {
     const result = playSwap(board, a, b);
@@ -17,6 +22,14 @@ export default function App() {
     setBoard(result.board);
     setScore(score + result.points);
     setMoves(moves + 1);
+    play(matchSound(result.tilesCleared));
+  }
+
+  function startNewGame() {
+    setBoard(createBoard());
+    setScore(0);
+    setMoves(0);
+    setGameNumber(gameNumber + 1);
   }
 
   return (
@@ -27,7 +40,16 @@ export default function App() {
           <Text style={styles.stat}>Score: {score}</Text>
           <Text style={styles.stat}>Moves: {moves}</Text>
         </View>
-        <Board board={board} onSwap={handleSwap} />
+        {/* A new key makes React start a fresh Board, which clears the selected tile. */}
+        <Board key={gameNumber} board={board} onSelect={() => play('tap')} onSwap={handleSwap} />
+        <View style={styles.buttons}>
+          <Button label="New game" onPress={startNewGame} />
+          <Button
+            label={muted ? '🔇' : '🔊'}
+            accessibilityLabel={muted ? 'Turn sound on' : 'Turn sound off'}
+            onPress={toggleMuted}
+          />
+        </View>
         <StatusBar style="dark" />
       </SafeAreaView>
     </SafeAreaProvider>
@@ -50,6 +72,10 @@ const styles = StyleSheet.create({
   stats: {
     flexDirection: 'row',
     gap: 32,
+  },
+  buttons: {
+    flexDirection: 'row',
+    gap: 16,
   },
   stat: {
     fontSize: 20,

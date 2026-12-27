@@ -10,10 +10,11 @@ const MAX_TILE_SIZE = 64;
 
 type Props = {
   board: BoardData;
+  onSelect: () => void;
   onSwap: (a: Position, b: Position) => void;
 };
 
-export function Board({ board, onSwap }: Props) {
+export function Board({ board, onSelect, onSwap }: Props) {
   const [selected, setSelected] = useState<Position | null>(null);
   const { width } = useWindowDimensions();
   const boardWidth = width - 2 * (SCREEN_MARGIN + BOARD_PADDING);
@@ -27,6 +28,7 @@ export function Board({ board, onSwap }: Props) {
       setSelected(null); // Tapping the selected tile again deselects it.
     } else {
       setSelected(pressed);
+      onSelect();
     }
   }
 
