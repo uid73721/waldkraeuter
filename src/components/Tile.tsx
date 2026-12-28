@@ -1,6 +1,10 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { Tile as TileData } from '../game/board';
+import { COLORS } from '../theme';
+import { LineBadge } from './LineBadge';
+
+const PLATE_GAP = 1.5; // Free space on every side of the plate.
 
 const EMOJI: Record<TileData['type'], string> = {
   herb: '🌿',
@@ -20,13 +24,6 @@ type Props = {
   onPress: () => void;
 };
 
-// The small symbol in the corner of a special tile.
-function getBadge({ type, line }: TileData): string | null {
-  if (type === 'wild') return '✨';
-  if (line) return line === 'row' ? '↔️' : '↕️';
-  return null;
-}
-
 // What VoiceOver reads aloud.
 function describeTile({ type, line }: TileData): string {
   if (type === 'bomb') return 'color bomb';
@@ -36,7 +33,7 @@ function describeTile({ type, line }: TileData): string {
 
 export function Tile({ tile, size, selected, onPress }: Props) {
   const isWild = tile.type === 'wild';
-  const badge = getBadge(tile);
+  const plateSize = size - 2 * PLATE_GAP;
 
   return (
     <Pressable
@@ -44,16 +41,30 @@ export function Tile({ tile, size, selected, onPress }: Props) {
       accessibilityRole="button"
       accessibilityLabel={describeTile(tile)}
       accessibilityState={{ selected }}
-      style={[styles.tile, { width: size, height: size }, selected && styles.selected]}
+      style={[styles.tile, { width: size, height: size }]}
     >
+      {/* The plate is a little smaller than the tile, but the whole tile can be touched. */}
+      <View
+        style={[
+          styles.plate,
+          { width: plateSize, height: plateSize },
+          tile.type === 'bomb' && styles.bombPlate,
+          selected && styles.selectedPlate,
+        ]}
+      />
       {isWild && <View style={[styles.gold, { width: size * 0.86, height: size * 0.86 }]} />}
       <Text allowFontScaling={false} style={{ fontSize: size * (isWild ? 0.5 : 0.6) }}>
         {EMOJI[tile.type]}
       </Text>
-      {badge && (
+      {isWild && (
         <Text allowFontScaling={false} style={[styles.badge, { fontSize: size * 0.35 }]}>
-          {badge}
+          ✨
         </Text>
+      )}
+      {tile.line && (
+        <View style={styles.badge}>
+          <LineBadge line={tile.line} size={size * 0.4} />
+        </View>
       )}
     </Pressable>
   );
@@ -63,22 +74,30 @@ const styles = StyleSheet.create({
   tile: {
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: 'transparent',
+  },
+  plate: {
+    position: 'absolute',
+    top: PLATE_GAP,
+    left: PLATE_GAP,
     borderRadius: 8,
+    backgroundColor: COLORS.plate,
+  },
+  bombPlate: {
+    backgroundColor: COLORS.green,
+  },
+  selectedPlate: {
+    borderWidth: 3,
+    borderColor: COLORS.green,
+    backgroundColor: COLORS.plateSelected,
   },
   gold: {
     position: 'absolute',
     borderRadius: 100,
-    backgroundColor: '#e3a812',
+    backgroundColor: COLORS.gold,
   },
   badge: {
     position: 'absolute',
-    right: 0,
-    bottom: 0,
-  },
-  selected: {
-    borderColor: '#f2c14e',
-    backgroundColor: '#fff3cd',
+    right: PLATE_GAP,
+    bottom: PLATE_GAP,
   },
 });

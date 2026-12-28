@@ -1,23 +1,50 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
 
+import { COLORS, FONT } from '../theme';
+
 type Props = {
   label: string;
   /** What VoiceOver reads aloud. Only needed when the label is an emoji. */
   accessibilityLabel?: string;
+  /** Primary is the main action on a screen. Secondary is quieter. */
+  variant?: 'primary' | 'secondary';
   disabled?: boolean;
   onPress: () => void;
 };
 
-export function Button({ label, accessibilityLabel = label, disabled = false, onPress }: Props) {
+export function Button({
+  label,
+  accessibilityLabel = label,
+  variant = 'primary',
+  disabled = false,
+  onPress,
+}: Props) {
+  const isPrimary = variant === 'primary';
+
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      style={({ pressed }) => [styles.button, (pressed || disabled) && styles.faded]}
+      style={({ pressed }) => [
+        styles.button,
+        isPrimary ? styles.primary : styles.secondary,
+        pressed && styles.pressed,
+        pressed && (isPrimary ? styles.primaryPressed : styles.secondaryPressed),
+        disabled && styles.disabled,
+      ]}
     >
-      <Text style={styles.label}>{label}</Text>
+      <Text
+        maxFontSizeMultiplier={1.2}
+        style={[
+          styles.label,
+          isPrimary ? styles.primaryLabel : styles.secondaryLabel,
+          disabled && styles.disabledLabel,
+        ]}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -30,13 +57,42 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 24,
-    backgroundColor: '#2f4a2b',
+    borderWidth: 2,
   },
-  faded: {
-    opacity: 0.7,
+  primary: {
+    borderColor: COLORS.green,
+    backgroundColor: COLORS.green,
+  },
+  secondary: {
+    borderColor: COLORS.green,
+    backgroundColor: COLORS.plate,
+  },
+  pressed: {
+    transform: [{ scale: 0.97 }],
+  },
+  primaryPressed: {
+    borderColor: COLORS.greenPressed,
+    backgroundColor: COLORS.greenPressed,
+  },
+  secondaryPressed: {
+    backgroundColor: COLORS.box,
+  },
+  disabled: {
+    borderColor: COLORS.box,
+    backgroundColor: COLORS.box,
   },
   label: {
+    fontFamily: FONT,
     fontSize: 18,
-    color: '#fff',
+    fontWeight: '600',
+  },
+  primaryLabel: {
+    color: COLORS.white,
+  },
+  secondaryLabel: {
+    color: COLORS.green,
+  },
+  disabledLabel: {
+    color: COLORS.greenFaded,
   },
 });

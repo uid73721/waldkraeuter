@@ -3,11 +3,16 @@ import { Animated, Easing, StyleSheet, Text, useAnimatedValue, View } from 'reac
 
 import type { SoundName } from '../audio/useGameSounds';
 import { FREE_SPINS, Prize, spinWheel, WHEEL } from '../game/bonus';
+import { COLORS, FONT, TITLE } from '../theme';
 import { Button } from './Button';
+import { LineBadge } from './LineBadge';
 
 const WHEEL_SIZE = 280;
+const WHEEL_BORDER = 6;
 const SPIN_MS = 2500;
 const FIELD_DEGREES = 360 / WHEEL.length;
+const FIELD_HEIGHT = WHEEL_SIZE / 2 - WHEEL_BORDER; // From the middle to the edge.
+const FIELD_HALF_WIDTH = 56; // Just enough to meet the next field at the edge.
 
 type Props = {
   play: (name: SoundName) => void;
@@ -15,14 +20,9 @@ type Props = {
   onFinish: (prizes: Prize[]) => void;
 };
 
-function wheelLabel(prize: Prize): string {
-  if (prize.kind === 'points') return `${prize.points}`;
-  return prize.kind === 'line' ? '↔️' : '🌟';
-}
-
 function prizeName(prize: Prize): string {
   if (prize.kind === 'points') return `${prize.points} points`;
-  return prize.kind === 'line' ? '↔️ line booster' : '🌟 color bomb';
+  return prize.kind === 'line' ? 'line booster' : '🌟 color bomb';
 }
 
 export function BonusRound({ play, muteButton, onFinish }: Props) {
@@ -57,7 +57,7 @@ export function BonusRound({ play, muteButton, onFinish }: Props) {
 
   return (
     <>
-      <Text style={styles.title}>Bonus round</Text>
+      <Text style={TITLE}>Bonus round</Text>
       <Text style={styles.spins}>
         {spinsLeft} free {spinsLeft === 1 ? 'spin' : 'spins'} left
       </Text>
@@ -66,9 +66,8 @@ export function BonusRound({ play, muteButton, onFinish }: Props) {
           {WHEEL.map((prize, field) => (
             // Each layer covers the whole wheel and is turned, so its label lands on its field.
             <View key={field} style={[styles.layer, turnedBy(field * FIELD_DEGREES)]}>
-              <Text allowFontScaling={false} style={styles.prize}>
-                {wheelLabel(prize)}
-              </Text>
+              <View style={[styles.field, field % 2 === 1 && styles.lightField]} />
+              <WheelLabel prize={prize} />
             </View>
           ))}
           {WHEEL.map((_, field) => (
@@ -94,28 +93,39 @@ export function BonusRound({ play, muteButton, onFinish }: Props) {
   );
 }
 
+function WheelLabel({ prize }: { prize: Prize }) {
+  if (prize.kind === 'line') {
+    return (
+      <View style={styles.prize}>
+        <LineBadge line="row" size={32} />
+      </View>
+    );
+  }
+  return (
+    <Text allowFontScaling={false} style={[styles.prize, styles.prizeText]}>
+      {prize.kind === 'points' ? prize.points : '🌟'}
+    </Text>
+  );
+}
+
 function turnedBy(degrees: number) {
   return { transform: [{ rotate: `${degrees}deg` }] };
 }
 
 const styles = StyleSheet.create({
-  title: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    color: '#2f4a2b',
-  },
   spins: {
+    fontFamily: FONT,
     fontSize: 20,
-    color: '#2f4a2b',
+    color: COLORS.green,
   },
   wheel: {
     width: WHEEL_SIZE,
     height: WHEEL_SIZE,
     borderRadius: WHEEL_SIZE / 2,
     overflow: 'hidden',
-    borderWidth: 6,
-    borderColor: '#2f4a2b',
-    backgroundColor: '#dfe8d5',
+    borderWidth: WHEEL_BORDER,
+    borderColor: COLORS.green,
+    backgroundColor: COLORS.box,
   },
   layer: {
     position: 'absolute',
@@ -125,16 +135,33 @@ const styles = StyleSheet.create({
     left: 0,
     alignItems: 'center',
   },
+  // A triangle from the edge of the wheel to its middle, made from borders.
+  field: {
+    position: 'absolute',
+    top: 0,
+    borderLeftWidth: FIELD_HALF_WIDTH,
+    borderRightWidth: FIELD_HALF_WIDTH,
+    borderTopWidth: FIELD_HEIGHT,
+    borderLeftColor: 'transparent',
+    borderRightColor: 'transparent',
+    borderTopColor: COLORS.box,
+  },
+  lightField: {
+    borderTopColor: COLORS.plate,
+  },
   prize: {
     marginTop: 24,
+  },
+  prizeText: {
+    fontFamily: FONT,
     fontSize: 26,
     fontWeight: 'bold',
-    color: '#2f4a2b',
+    color: COLORS.green,
   },
   divider: {
     width: 2,
     height: '50%',
-    backgroundColor: '#2f4a2b',
+    backgroundColor: COLORS.green,
   },
   // A triangle that points down at the winning field, made from borders.
   pointer: {
@@ -146,16 +173,17 @@ const styles = StyleSheet.create({
     borderTopWidth: 24,
     borderLeftColor: 'transparent',
     borderRightColor: 'transparent',
-    borderTopColor: '#b3541e',
+    borderTopColor: COLORS.rust,
   },
   winnings: {
     // Room for three lines, so the buttons do not jump.
     minHeight: 66,
     paddingHorizontal: 24,
     textAlign: 'center',
+    fontFamily: FONT,
     fontSize: 16,
     lineHeight: 22,
-    color: '#2f4a2b',
+    color: COLORS.green,
   },
   buttons: {
     flexDirection: 'row',
