@@ -8,12 +8,13 @@ import { Board } from './src/components/Board';
 import { BonusMeter } from './src/components/BonusMeter';
 import { BonusRound } from './src/components/BonusRound';
 import { Button } from './src/components/Button';
-import { ChainStep, createBoard, playSwap, Position } from './src/game/board';
+import { GameOver } from './src/components/GameOver';
+import { ChainStep, createBoard, hasValidMove, playSwap, Position } from './src/game/board';
 import { emptyMeter, isMeterFull, placeBoosters, Prize, totalPoints } from './src/game/bonus';
 import { cascadeRate, matchSound } from './src/game/matchSound';
 
 const CHAIN_PAUSE_MS = 700;
-const BONUS_PAUSE_MS = 1000;
+const SCREEN_PAUSE_MS = 1000;
 
 export default function App() {
   const [board, setBoard] = useState(() => createBoard());
@@ -22,8 +23,8 @@ export default function App() {
   const [chainLevel, setChainLevel] = useState(1);
   const [stepsLeft, setStepsLeft] = useState<ChainStep[]>([]);
   const [meter, setMeter] = useState(0);
-  const [bonusPending, setBonusPending] = useState(false); // The meter is full, the screen opens soon.
-  const [inBonus, setInBonus] = useState(false);
+  const [screen, setScreen] = useState<'game' | 'bonus' | 'gameOver'>('game');
+  const [nextScreen, setNextScreen] = useState<'bonus' | 'gameOver' | null>(null); // Opens soon.
   const [gameNumber, setGameNumber] = useState(1);
   const { muted, toggleMuted, play } = useGameSounds();
 
@@ -35,17 +36,21 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [stepsLeft]);
 
-  // Leave a moment to see the full meter before the bonus screen opens.
+  // Leave a moment to see the board before another screen opens.
   useEffect(() => {
-    if (!bonusPending) return;
+    if (!nextScreen) return;
     const timer = setTimeout(() => {
-      setBonusPending(false);
-      setMeter(emptyMeter);
-      setInBonus(true);
-      play('fanfare');
-    }, BONUS_PAUSE_MS);
+      setNextScreen(null);
+      setScreen(nextScreen);
+      if (nextScreen === 'bonus') {
+        setMeter(emptyMeter);
+        play('fanfare');
+      } else {
+        play('rustle', 0.5); // Half speed sounds lower and slower, like wind dying down.
+      }
+    }, SCREEN_PAUSE_MS);
     return () => clearTimeout(timer);
-  }, [bonusPending]);
+  }, [nextScreen]);
 
   function showNextStep([step, ...rest]: ChainStep[]) {
     setBoard(step.board);
@@ -54,8 +59,12 @@ export default function App() {
     setStepsLeft(rest);
     const newMeter = meter + step.tilesCleared;
     setMeter(newMeter);
-    // Only check after the last level, so a move starts one bonus round at most.
-    if (rest.length === 0) setBonusPending(isMeterFull(newMeter));
+    // Only check after the last level, when the board has come to rest.
+    // The bonus round goes first: a booster won there may save the game.
+    if (rest.length === 0) {
+      if (isMeterFull(newMeter)) setNextScreen('bonus');
+      else if (!hasValidMove(step.board)) setNextScreen('gameOver');
+    }
     const sound = matchSound(step.level, step.tilesCleared, step.colorBomb);
     play(sound, sound === 'cascade' ? cascadeRate(step.level) : 1);
   }
@@ -69,8 +78,10 @@ export default function App() {
 
   function finishBonus(prizes: Prize[]) {
     setScore(score + totalPoints(prizes));
-    setBoard(placeBoosters(board, prizes));
-    setInBonus(false);
+    const newBoard = placeBoosters(board, prizes);
+    setBoard(newBoard);
+    setScreen('game');
+    if (!hasValidMove(newBoard)) setNextScreen('gameOver');
   }
 
   function startNewGame() {
@@ -80,7 +91,8 @@ export default function App() {
     setChainLevel(1);
     setStepsLeft([]);
     setMeter(0);
-    setBonusPending(false);
+    setScreen('game');
+    setNextScreen(null);
     setGameNumber(gameNumber + 1);
   }
 
@@ -95,9 +107,13 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <SafeAreaView style={styles.screen}>
-        {inBonus ? (
+        {screen === 'bonus' && (
           <BonusRound play={play} muteButton={muteButton} onFinish={finishBonus} />
-        ) : (
+        )}
+        {screen === 'gameOver' && (
+          <GameOver score={score} moves={moves} muteButton={muteButton} onNewGame={startNewGame} />
+        )}
+        {screen === 'game' && (
           <>
             <Text style={styles.title}>Waldkräuter</Text>
             <View style={styles.stats}>
@@ -111,7 +127,7 @@ export default function App() {
             <Board
               key={gameNumber}
               board={board}
-              disabled={stepsLeft.length > 0 || bonusPending}
+              disabled={stepsLeft.length > 0 || nextScreen !== null}
               onSelect={() => play('tap')}
               onSwap={handleSwap}
             />
