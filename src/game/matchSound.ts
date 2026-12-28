@@ -1,11 +1,13 @@
-export type MatchSound = 'rustle' | 'chime' | 'cascade';
+export type MatchSound = 'rustle' | 'chime' | 'fanfare' | 'cascade';
 
 /**
  * Picks the sound for one level of a chain. Level 1 is the player's own match:
- * exactly 3 tiles rustle, more than 3 chime. Every level after that is a cascade.
+ * exactly 3 tiles rustle, more than 3 chime, and making or using a color bomb plays
+ * the fanfare. Every level after that is a cascade.
  */
-export function matchSound(level: number, tilesCleared: number): MatchSound {
+export function matchSound(level: number, tilesCleared: number, colorBomb: boolean): MatchSound {
   if (level > 1) return 'cascade';
+  if (colorBomb) return 'fanfare';
   return tilesCleared > 3 ? 'chime' : 'rustle';
 }
 

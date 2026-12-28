@@ -33,7 +33,8 @@ export default function App() {
     setScore((current) => current + step.points);
     setChainLevel(step.level);
     setStepsLeft(rest);
-    play(matchSound(step.level, step.tilesCleared), step.level > 1 ? cascadeRate(step.level) : 1);
+    const sound = matchSound(step.level, step.tilesCleared, step.colorBomb);
+    play(sound, sound === 'cascade' ? cascadeRate(step.level) : 1);
   }
 
   function handleSwap(a: Position, b: Position) {

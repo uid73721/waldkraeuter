@@ -39,10 +39,10 @@ export function Board({ board, disabled, onSelect, onSwap }: Props) {
     <View style={styles.board}>
       {board.map((tiles, row) => (
         <View key={row} style={styles.row}>
-          {tiles.map((type, col) => (
+          {tiles.map((tile, col) => (
             <Tile
               key={col}
-              type={type}
+              tile={tile}
               size={tileSize}
               selected={selected?.row === row && selected.col === col}
               onPress={() => handlePress({ row, col })}
