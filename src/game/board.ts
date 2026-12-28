@@ -136,17 +136,23 @@ export function findMatches(board: Board): Position[] {
   );
 }
 
+/** Two neighbours can be swapped if that makes a match, or if one of them is a color bomb. */
+export function isValidSwap(board: Board, a: Position, b: Position): boolean {
+  if (!areAdjacent(a, b)) return false;
+  const usesBomb = [a, b].some(({ row, col }) => board[row][col].type === 'bomb');
+  return usesBomb || findLines(swapTiles(board, a, b)).length > 0;
+}
+
 /** False means the game is over: no swap makes a match, and there is no color bomb to use. */
 export function hasValidMove(board: Board): boolean {
   return board.some((tiles, row) =>
-    tiles.some((tile, col) => {
-      if (tile.type === 'bomb') return true; // A color bomb can always be swapped.
+    tiles.some((_, col) => {
       // Right and below are enough: the other two directions are the same swaps again.
       const neighbours = [
         { row, col: col + 1 },
         { row: row + 1, col },
       ].filter((p) => p.row < board.length && p.col < tiles.length);
-      return neighbours.some((p) => findLines(swapTiles(board, { row, col }, p)).length > 0);
+      return neighbours.some((p) => isValidSwap(board, { row, col }, p));
     }),
   );
 }
@@ -197,7 +203,7 @@ export function playSwap(
   b: Position,
   random: Random = Math.random,
 ): ChainStep[] | null {
-  if (!areAdjacent(a, b)) return null;
+  if (!isValidSwap(board, a, b)) return null;
 
   const steps: ChainStep[] = [];
   let next = swapTiles(board, a, b);
@@ -226,5 +232,5 @@ export function playSwap(
       colorBomb: usesBomb || boosters.some(({ tile }) => tile.type === 'bomb'),
     });
   }
-  return steps.length > 0 ? steps : null;
+  return steps;
 }
