@@ -12,7 +12,6 @@ import {
   TILE_TYPES,
   TileType,
 } from './board';
-import { matchSound } from './matchSound';
 
 // Lets us draw small boards as text, one letter per tile.
 const LETTERS: Record<string, TileType> = {
@@ -129,34 +128,49 @@ describe('playSwap', () => {
     expect(playSwap(board, { row: 0, col: 2 }, { row: 2, col: 2 })).toBeNull();
   });
 
-  it('clears a match, refills and gives 10 points per tile', () => {
+  it('returns one step with 10 points per tile for a single match', () => {
     const board = boardFrom('HHM', 'BPH', 'LFB');
-    const result = playSwap(board, { row: 0, col: 2 }, { row: 1, col: 2 }, randomTiles('FLP'));
-    expect(result).toEqual({
-      board: boardFrom('FLP', 'BPM', 'LFB'),
-      tilesCleared: 3,
-      points: 30,
-    });
-    expect(matchSound(result!.tilesCleared)).toBe('rustle');
+    const steps = playSwap(board, { row: 0, col: 2 }, { row: 1, col: 2 }, randomTiles('FLP'));
+    expect(steps).toEqual([
+      { level: 1, board: boardFrom('FLP', 'BPM', 'LFB'), tilesCleared: 3, points: 30 },
+    ]);
   });
 
-  it('chimes for a match of 4', () => {
-    const board = boardFrom('HHMH', 'BPHL', 'LFBP');
-    const result = playSwap(board, { row: 0, col: 2 }, { row: 1, col: 2 }, randomTiles('FLPB'));
-    expect(result?.tilesCleared).toBe(4);
-    expect(matchSound(result!.tilesCleared)).toBe('chime');
+  it('counts two matches at the same moment as one level', () => {
+    const board = boardFrom('HHM', 'MMH');
+    const steps = playSwap(board, { row: 0, col: 2 }, { row: 1, col: 2 }, randomTiles('HMBPLF'));
+    expect(steps).toEqual([
+      { level: 1, board: boardFrom('HBL', 'MPF'), tilesCleared: 6, points: 60 },
+    ]);
+  });
+});
+
+describe('chain reactions', () => {
+  // The swap lines up 3 herbs on the left. Clearing them drops the top berry
+  // next to the 2 berries in the bottom row, which makes level 2.
+  const board = boardFrom('BMP', 'MHF', 'HPM', 'HBB');
+  const swap = [{ row: 1, col: 0 }, { row: 1, col: 1 }] as const;
+
+  it('returns two steps for a two-level chain', () => {
+    expect(playSwap(board, ...swap, randomTiles('LFP' + 'HLB'))).toEqual([
+      { level: 1, board: boardFrom('LMP', 'FMF', 'PPM', 'BBB'), tilesCleared: 3, points: 30 },
+      { level: 2, board: boardFrom('HLB', 'LMP', 'FMF', 'PPM'), tilesCleared: 3, points: 60 },
+    ]);
   });
 
-  it('keeps going when falling tiles make another match', () => {
-    // The swap lines up 3 herbs on the left. Clearing them drops the top berry
-    // next to the 2 berries in the bottom row, which makes a second match.
-    const board = boardFrom('BMP', 'MHF', 'HPM', 'HBB');
-    const result = playSwap(board, { row: 1, col: 0 }, { row: 1, col: 1 }, randomTiles('LFPHLB'));
-    expect(result).toEqual({
-      board: boardFrom('HLB', 'LMP', 'FMF', 'PPM'),
-      tilesCleared: 6,
-      points: 60,
-    });
-    expect(matchSound(result!.tilesCleared)).toBe('chime');
+  it('returns three steps when the new tiles match too', () => {
+    // The second refill brings 3 herbs, which makes level 3.
+    const steps = playSwap(board, ...swap, randomTiles('LFP' + 'HHH' + 'HLB'))!;
+    expect(steps).toEqual([
+      { level: 1, board: boardFrom('LMP', 'FMF', 'PPM', 'BBB'), tilesCleared: 3, points: 30 },
+      { level: 2, board: boardFrom('HHH', 'LMP', 'FMF', 'PPM'), tilesCleared: 3, points: 60 },
+      { level: 3, board: boardFrom('HLB', 'LMP', 'FMF', 'PPM'), tilesCleared: 3, points: 90 },
+    ]);
+    expect(steps.reduce((total, step) => total + step.points, 0)).toBe(180);
+  });
+
+  it('leaves a match on every board except the last', () => {
+    const steps = playSwap(board, ...swap, randomTiles('LFP' + 'HHH' + 'HLB'))!;
+    expect(steps.map((step) => findMatches(step.board).length > 0)).toEqual([true, true, false]);
   });
 });

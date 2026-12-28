@@ -8,6 +8,7 @@ See the [SFXMint license page](https://sfxmint.com/license).
 |---|---|---|
 | `tap.mp3` | Selecting a tile | [UI click 05](https://sfxmint.com/sounds/ready-click-05) |
 | `rustle.mp3` | A single match of 3 | [Moving Bush Leaves Rustling 01](https://sfxmint.com/sounds/leaves-rustling-01) |
-| `chime.mp3` | A match of 4+ or a chain reaction | [Sparkling Triumph Success Chime 40](https://sfxmint.com/sounds/feedback-success-40) |
+| `chime.mp3` | Your own match clearing more than 3 tiles | [Sparkling Triumph Success Chime 40](https://sfxmint.com/sounds/feedback-success-40) |
+| `cascade.mp3` | Each chain level from 2 up (the app raises the pitch) | [Rubber Mallet Marimba Note 08](https://sfxmint.com/sounds/marimba-note-08) |
 
 Downloaded on 2026-12-27. The files were renamed but not changed.

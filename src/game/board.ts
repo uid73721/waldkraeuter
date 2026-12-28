@@ -102,9 +102,19 @@ export function dropAndRefill(board: BoardWithGaps, random: Random = Math.random
   return next;
 }
 
+/** One level of a chain reaction. Level 1 is the match the player made. */
+export type ChainStep = {
+  level: number;
+  /** The board after this level's tiles were cleared, dropped and refilled. */
+  board: Board;
+  tilesCleared: number;
+  points: number;
+};
+
 /**
  * Plays one swap: clears matches, drops and refills until no matches are left.
- * Returns the new board, how many tiles were cleared and the points earned, or null if the swap is not allowed
+ * Returns one step per chain level, so the screen can show them one by one.
+ * The last step has the final board. Returns null if the swap is not allowed
  * (the tiles are not neighbours, or the swap makes no match).
  */
 export function playSwap(
@@ -112,18 +122,20 @@ export function playSwap(
   a: Position,
   b: Position,
   random: Random = Math.random,
-): { board: Board; tilesCleared: number; points: number } | null {
+): ChainStep[] | null {
   if (!areAdjacent(a, b)) return null;
 
   let next = swapTiles(board, a, b);
   let matches = findMatches(next);
   if (matches.length === 0) return null;
 
-  let tilesCleared = 0;
+  const steps: ChainStep[] = [];
   while (matches.length > 0) {
-    tilesCleared += matches.length;
+    const level = steps.length + 1;
+    const tilesCleared = matches.length;
     next = dropAndRefill(clearTiles(next, matches), random);
+    steps.push({ level, board: next, tilesCleared, points: tilesCleared * POINTS_PER_TILE * level });
     matches = findMatches(next);
   }
-  return { board: next, tilesCleared, points: tilesCleared * POINTS_PER_TILE };
+  return steps;
 }
