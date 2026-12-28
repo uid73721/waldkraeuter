@@ -8,8 +8,7 @@ const tapFile = require('../../assets/sounds/tap.mp3');
 const rustleFile = require('../../assets/sounds/rustle.mp3');
 const chimeFile = require('../../assets/sounds/chime.mp3');
 const cascadeFile = require('../../assets/sounds/cascade.mp3');
-// TODO(#5): stand-in until the real fanfare is chosen.
-const fanfareFile = require('../../assets/sounds/chime.mp3');
+const fanfareFile = require('../../assets/sounds/fanfare.mp3');
 
 // Load the files before the first screen appears, so the first sound is not late.
 preload(tapFile);
