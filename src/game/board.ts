@@ -104,7 +104,7 @@ export function dropAndRefill(board: BoardWithGaps, random: Random = Math.random
 
 /**
  * Plays one swap: clears matches, drops and refills until no matches are left.
- * Returns the new board and the points earned, or null if the swap is not allowed
+ * Returns the new board, how many tiles were cleared and the points earned, or null if the swap is not allowed
  * (the tiles are not neighbours, or the swap makes no match).
  */
 export function playSwap(
@@ -112,18 +112,18 @@ export function playSwap(
   a: Position,
   b: Position,
   random: Random = Math.random,
-): { board: Board; points: number } | null {
+): { board: Board; tilesCleared: number; points: number } | null {
   if (!areAdjacent(a, b)) return null;
 
   let next = swapTiles(board, a, b);
   let matches = findMatches(next);
   if (matches.length === 0) return null;
 
-  let points = 0;
+  let tilesCleared = 0;
   while (matches.length > 0) {
-    points += matches.length * POINTS_PER_TILE;
+    tilesCleared += matches.length;
     next = dropAndRefill(clearTiles(next, matches), random);
     matches = findMatches(next);
   }
-  return { board: next, points };
+  return { board: next, tilesCleared, points: tilesCleared * POINTS_PER_TILE };
 }

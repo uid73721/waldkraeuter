@@ -12,6 +12,7 @@ import {
   TILE_TYPES,
   TileType,
 } from './board';
+import { matchSound } from './matchSound';
 
 // Lets us draw small boards as text, one letter per tile.
 const LETTERS: Record<string, TileType> = {
@@ -131,7 +132,19 @@ describe('playSwap', () => {
   it('clears a match, refills and gives 10 points per tile', () => {
     const board = boardFrom('HHM', 'BPH', 'LFB');
     const result = playSwap(board, { row: 0, col: 2 }, { row: 1, col: 2 }, randomTiles('FLP'));
-    expect(result).toEqual({ board: boardFrom('FLP', 'BPM', 'LFB'), points: 30 });
+    expect(result).toEqual({
+      board: boardFrom('FLP', 'BPM', 'LFB'),
+      tilesCleared: 3,
+      points: 30,
+    });
+    expect(matchSound(result!.tilesCleared)).toBe('rustle');
+  });
+
+  it('chimes for a match of 4', () => {
+    const board = boardFrom('HHMH', 'BPHL', 'LFBP');
+    const result = playSwap(board, { row: 0, col: 2 }, { row: 1, col: 2 }, randomTiles('FLPB'));
+    expect(result?.tilesCleared).toBe(4);
+    expect(matchSound(result!.tilesCleared)).toBe('chime');
   });
 
   it('keeps going when falling tiles make another match', () => {
@@ -139,6 +152,11 @@ describe('playSwap', () => {
     // next to the 2 berries in the bottom row, which makes a second match.
     const board = boardFrom('BMP', 'MHF', 'HPM', 'HBB');
     const result = playSwap(board, { row: 1, col: 0 }, { row: 1, col: 1 }, randomTiles('LFPHLB'));
-    expect(result).toEqual({ board: boardFrom('HLB', 'LMP', 'FMF', 'PPM'), points: 60 });
+    expect(result).toEqual({
+      board: boardFrom('HLB', 'LMP', 'FMF', 'PPM'),
+      tilesCleared: 6,
+      points: 60,
+    });
+    expect(matchSound(result!.tilesCleared)).toBe('chime');
   });
 });
