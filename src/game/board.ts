@@ -1,24 +1,34 @@
 // Match-3 rules as pure functions: no React in here, and no input is ever modified.
 
+import { bombTargets, newBoosters, withLineBlasts } from './boosters';
+
 export const BOARD_SIZE = 8;
 export const POINTS_PER_TILE = 10;
 
 export const TILE_TYPES = ['herb', 'mushroom', 'berry', 'pinecone', 'leaf', 'flower'] as const;
 export type TileType = (typeof TILE_TYPES)[number];
 
+export type Direction = 'row' | 'column';
+
+/** A line booster has a line: the row or column it clears. A color bomb has no normal type. */
+export type Tile = { type: TileType | 'bomb'; line?: Direction };
+
 export type Position = { row: number; col: number };
 
+/** 3 or more tiles of the same type next to each other. */
+export type Line = { direction: Direction; positions: Position[] };
+
 /** board[row][col], where row 0 is the top row. */
-export type Board = TileType[][];
+export type Board = Tile[][];
 
 /** A board with holes, right after matched tiles were cleared. */
-export type BoardWithGaps = (TileType | null)[][];
+export type BoardWithGaps = (Tile | null)[][];
 
 /** Returns a number from 0 up to (not including) 1. Tests pass their own to get fixed results. */
 export type Random = () => number;
 
-function randomTile(random: Random, choices: readonly TileType[] = TILE_TYPES): TileType {
-  return choices[Math.floor(random() * choices.length)];
+function randomTile(random: Random, choices: readonly TileType[] = TILE_TYPES): Tile {
+  return { type: choices[Math.floor(random() * choices.length)] };
 }
 
 /** Creates a full board that has no matches yet. */
@@ -28,9 +38,11 @@ export function createBoard(random: Random = Math.random): Board {
     board.push([]);
     for (let col = 0; col < BOARD_SIZE; col++) {
       // Skip any tile that would complete three in a row with the tiles already placed.
-      const choices = TILE_TYPES.filter((tile) => {
-        const matchesLeft = col >= 2 && board[row][col - 1] === tile && board[row][col - 2] === tile;
-        const matchesUp = row >= 2 && board[row - 1][col] === tile && board[row - 2][col] === tile;
+      const choices = TILE_TYPES.filter((type) => {
+        const matchesLeft =
+          col >= 2 && board[row][col - 1].type === type && board[row][col - 2].type === type;
+        const matchesUp =
+          row >= 2 && board[row - 1][col].type === type && board[row - 2][col].type === type;
         return !matchesLeft && !matchesUp;
       });
       board[row].push(randomTile(random, choices));
@@ -52,31 +64,40 @@ export function swapTiles(board: Board, a: Position, b: Position): Board {
   return next;
 }
 
+/** Finds every straight line of 3 or more tiles of the same type. */
+export function findLines(board: Board): Line[] {
+  const rows = board.map((tiles, row) => tiles.map((_, col) => ({ row, col })));
+  const columns = board[0].map((_, col) => board.map((_, row) => ({ row, col })));
+  return [
+    ...rows.flatMap((positions) => linesAlong(board, positions, 'row')),
+    ...columns.flatMap((positions) => linesAlong(board, positions, 'column')),
+  ];
+}
+
+/** Walks along one row or column and collects the lines in it. */
+function linesAlong(board: Board, positions: Position[], direction: Direction): Line[] {
+  const typeAt = ({ row, col }: Position) => board[row][col].type;
+  const lines: Line[] = [];
+  let start = 0;
+  for (let end = 1; end <= positions.length; end++) {
+    const sameType = end < positions.length && typeAt(positions[end]) === typeAt(positions[start]);
+    if (sameType) continue;
+    if (end - start >= 3 && typeAt(positions[start]) !== 'bomb') {
+      lines.push({ direction, positions: positions.slice(start, end) });
+    }
+    start = end;
+  }
+  return lines;
+}
+
 /** Finds every tile that is part of a line of 3 or more. Each tile is listed once. */
 export function findMatches(board: Board): Position[] {
-  // Does a line of three start here and run in the given direction?
-  const startsLine = (row: number, col: number, rowStep: number, colStep: number) =>
-    board[row][col] === board[row + rowStep]?.[col + colStep] &&
-    board[row][col] === board[row + 2 * rowStep]?.[col + 2 * colStep];
-
-  const matched = board.map((row) => row.map(() => false));
-  board.forEach((tiles, row) => {
-    tiles.forEach((_, col) => {
-      // Longer lines work too: a line of 4 is two overlapping lines of 3.
-      for (let i = 0; i < 3; i++) {
-        if (startsLine(row, col, 0, 1)) matched[row][col + i] = true;
-        if (startsLine(row, col, 1, 0)) matched[row + i][col] = true;
-      }
-    });
-  });
-
-  const positions: Position[] = [];
-  matched.forEach((cells, row) => {
-    cells.forEach((isMatched, col) => {
-      if (isMatched) positions.push({ row, col });
-    });
-  });
-  return positions;
+  const inLine = findLines(board).flatMap((line) => line.positions);
+  return board.flatMap((tiles, row) =>
+    tiles
+      .map((_, col) => ({ row, col }))
+      .filter(({ col }) => inLine.some((p) => p.row === row && p.col === col)),
+  );
 }
 
 /** Replaces the given tiles with holes (null). */
@@ -109,13 +130,15 @@ export type ChainStep = {
   board: Board;
   tilesCleared: number;
   points: number;
+  /** True if this level made or used a color bomb. */
+  colorBomb: boolean;
 };
 
 /**
  * Plays one swap: clears matches, drops and refills until no matches are left.
  * Returns one step per chain level, so the screen can show them one by one.
  * The last step has the final board. Returns null if the swap is not allowed
- * (the tiles are not neighbours, or the swap makes no match).
+ * (the tiles are not neighbours, or the swap makes no match and uses no color bomb).
  */
 export function playSwap(
   board: Board,
@@ -125,17 +148,32 @@ export function playSwap(
 ): ChainStep[] | null {
   if (!areAdjacent(a, b)) return null;
 
-  let next = swapTiles(board, a, b);
-  let matches = findMatches(next);
-  if (matches.length === 0) return null;
-
   const steps: ChainStep[] = [];
-  while (matches.length > 0) {
+  let next = swapTiles(board, a, b);
+  const bombSwapped = [a, b].some(({ row, col }) => next[row][col].type === 'bomb');
+
+  while (true) {
     const level = steps.length + 1;
-    const tilesCleared = matches.length;
-    next = dropAndRefill(clearTiles(next, matches), random);
-    steps.push({ level, board: next, tilesCleared, points: tilesCleared * POINTS_PER_TILE * level });
-    matches = findMatches(next);
+    const usesBomb = level === 1 && bombSwapped;
+    const matched = usesBomb ? bombTargets(next, a, b) : findMatches(next);
+    if (matched.length === 0) break;
+
+    const cleared = withLineBlasts(next, matched);
+    const boosters = usesBomb ? [] : newBoosters(next, findLines(next), level === 1 ? [a, b] : []);
+
+    const withGaps = clearTiles(next, cleared);
+    for (const { position, tile } of boosters) {
+      withGaps[position.row][position.col] = tile;
+    }
+    next = dropAndRefill(withGaps, random);
+
+    steps.push({
+      level,
+      board: next,
+      tilesCleared: cleared.length,
+      points: cleared.length * POINTS_PER_TILE * level,
+      colorBomb: usesBomb || boosters.some(({ tile }) => tile.type === 'bomb'),
+    });
   }
-  return steps;
+  return steps.length > 0 ? steps : null;
 }

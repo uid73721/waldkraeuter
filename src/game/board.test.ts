@@ -9,18 +9,24 @@ import {
   playSwap,
   Random,
   swapTiles,
+  Tile,
   TILE_TYPES,
-  TileType,
 } from './board';
 
 // Lets us draw small boards as text, one letter per tile.
-const LETTERS: Record<string, TileType> = {
-  H: 'herb',
-  M: 'mushroom',
-  B: 'berry',
-  P: 'pinecone',
-  L: 'leaf',
-  F: 'flower',
+const LETTERS: Record<string, Tile> = {
+  H: { type: 'herb' },
+  M: { type: 'mushroom' },
+  B: { type: 'berry' },
+  P: { type: 'pinecone' },
+  L: { type: 'leaf' },
+  F: { type: 'flower' },
+  // Boosters
+  h: { type: 'herb', line: 'row' },
+  v: { type: 'herb', line: 'column' }, // v for vertical
+  b: { type: 'berry', line: 'row' },
+  c: { type: 'berry', line: 'column' },
+  '*': { type: 'bomb' },
 };
 
 function boardFrom(...rows: string[]): Board {
@@ -33,8 +39,12 @@ function randomTiles(letters: string): Random {
   return () => {
     const letter = queue.shift();
     if (!letter) throw new Error('The test ran out of tiles');
-    return (TILE_TYPES.indexOf(LETTERS[letter]) + 0.5) / TILE_TYPES.length;
+    return (TILE_TYPES.findIndex((type) => type === LETTERS[letter].type) + 0.5) / TILE_TYPES.length;
   };
+}
+
+function step(level: number, board: Board, tilesCleared: number, points: number, colorBomb = false) {
+  return { level, board, tilesCleared, points, colorBomb };
 }
 
 describe('createBoard', () => {
@@ -44,7 +54,7 @@ describe('createBoard', () => {
       expect(board).toHaveLength(BOARD_SIZE);
       for (const row of board) {
         expect(row).toHaveLength(BOARD_SIZE);
-        expect(row.every((tile) => TILE_TYPES.includes(tile))).toBe(true);
+        expect(row.every((tile) => TILE_TYPES.some((type) => type === tile.type) && !tile.line)).toBe(true);
       }
       expect(findMatches(board)).toEqual([]);
     }
@@ -132,7 +142,7 @@ describe('playSwap', () => {
     const board = boardFrom('HHM', 'BPH', 'LFB');
     const steps = playSwap(board, { row: 0, col: 2 }, { row: 1, col: 2 }, randomTiles('FLP'));
     expect(steps).toEqual([
-      { level: 1, board: boardFrom('FLP', 'BPM', 'LFB'), tilesCleared: 3, points: 30 },
+      step(1, boardFrom('FLP', 'BPM', 'LFB'), 3, 30),
     ]);
   });
 
@@ -140,7 +150,7 @@ describe('playSwap', () => {
     const board = boardFrom('HHM', 'MMH');
     const steps = playSwap(board, { row: 0, col: 2 }, { row: 1, col: 2 }, randomTiles('HMBPLF'));
     expect(steps).toEqual([
-      { level: 1, board: boardFrom('HBL', 'MPF'), tilesCleared: 6, points: 60 },
+      step(1, boardFrom('HBL', 'MPF'), 6, 60),
     ]);
   });
 });
@@ -153,8 +163,8 @@ describe('chain reactions', () => {
 
   it('returns two steps for a two-level chain', () => {
     expect(playSwap(board, ...swap, randomTiles('LFP' + 'HLB'))).toEqual([
-      { level: 1, board: boardFrom('LMP', 'FMF', 'PPM', 'BBB'), tilesCleared: 3, points: 30 },
-      { level: 2, board: boardFrom('HLB', 'LMP', 'FMF', 'PPM'), tilesCleared: 3, points: 60 },
+      step(1, boardFrom('LMP', 'FMF', 'PPM', 'BBB'), 3, 30),
+      step(2, boardFrom('HLB', 'LMP', 'FMF', 'PPM'), 3, 60),
     ]);
   });
 
@@ -162,9 +172,9 @@ describe('chain reactions', () => {
     // The second refill brings 3 herbs, which makes level 3.
     const steps = playSwap(board, ...swap, randomTiles('LFP' + 'HHH' + 'HLB'))!;
     expect(steps).toEqual([
-      { level: 1, board: boardFrom('LMP', 'FMF', 'PPM', 'BBB'), tilesCleared: 3, points: 30 },
-      { level: 2, board: boardFrom('HHH', 'LMP', 'FMF', 'PPM'), tilesCleared: 3, points: 60 },
-      { level: 3, board: boardFrom('HLB', 'LMP', 'FMF', 'PPM'), tilesCleared: 3, points: 90 },
+      step(1, boardFrom('LMP', 'FMF', 'PPM', 'BBB'), 3, 30),
+      step(2, boardFrom('HHH', 'LMP', 'FMF', 'PPM'), 3, 60),
+      step(3, boardFrom('HLB', 'LMP', 'FMF', 'PPM'), 3, 90),
     ]);
     expect(steps.reduce((total, step) => total + step.points, 0)).toBe(180);
   });
@@ -172,5 +182,81 @@ describe('chain reactions', () => {
   it('leaves a match on every board except the last', () => {
     const steps = playSwap(board, ...swap, randomTiles('LFP' + 'HHH' + 'HLB'))!;
     expect(steps.map((step) => findMatches(step.board).length > 0)).toEqual([true, true, false]);
+  });
+});
+
+describe('making boosters', () => {
+  it('leaves a row booster on the swapped tile for a horizontal line of 4', () => {
+    const board = boardFrom('HHMH', 'BPHL');
+    const steps = playSwap(board, { row: 0, col: 2 }, { row: 1, col: 2 }, randomTiles('FLB'));
+    expect(steps).toEqual([step(1, boardFrom('FLhB', 'BPML'), 4, 40)]);
+  });
+
+  it('leaves a column booster for a vertical line of 4, which then falls', () => {
+    const board = boardFrom('HB', 'HP', 'MH', 'HL');
+    const steps = playSwap(board, { row: 2, col: 0 }, { row: 2, col: 1 }, randomTiles('FLB'));
+    expect(steps).toEqual([step(1, boardFrom('FB', 'LP', 'BM', 'vL'), 4, 40)]);
+  });
+
+  it('leaves a color bomb for a line of 5', () => {
+    const board = boardFrom('HHMHH', 'BPHLF');
+    const steps = playSwap(board, { row: 0, col: 2 }, { row: 1, col: 2 }, randomTiles('FLBP'));
+    expect(steps).toEqual([step(1, boardFrom('FL*BP', 'BPMLF'), 5, 50, true)]);
+  });
+
+  it('leaves no booster for an L shape', () => {
+    const board = boardFrom('HBP', 'MHH', 'HLF', 'HPB');
+    const steps = playSwap(board, { row: 0, col: 0 }, { row: 1, col: 0 }, randomTiles('FLBHH'));
+    expect(steps).toEqual([step(1, boardFrom('FHH', 'LBP', 'BLF', 'MPB'), 5, 50)]);
+  });
+
+  it('puts the booster on the second tile when a chain makes a line of 4', () => {
+    const board = boardFrom('MBPL', 'HMFP', 'FHML', 'BHBB');
+    const steps = playSwap(board, { row: 1, col: 0 }, { row: 1, col: 1 }, randomTiles('LFP' + 'HHB'));
+    expect(steps).toEqual([
+      step(1, boardFrom('MLPL', 'MFFP', 'FPML', 'BBBB'), 3, 30),
+      step(2, boardFrom('HLHB', 'MFPL', 'MPFP', 'FbML'), 4, 80),
+    ]);
+  });
+});
+
+describe('using boosters', () => {
+  const swapDown = [{ row: 0, col: 2 }, { row: 1, col: 2 }] as const;
+
+  it('clears the whole row of a row booster, and scores every tile', () => {
+    const steps = playSwap(boardFrom('HhMB', 'PLHF'), ...swapDown, randomTiles('FLPM'));
+    expect(steps).toEqual([step(1, boardFrom('FLPM', 'PLMF'), 4, 40)]);
+  });
+
+  it('clears the whole column of a column booster', () => {
+    const board = boardFrom('HvMB', 'PLHF', 'BFPM');
+    const steps = playSwap(board, ...swapDown, randomTiles('F' + 'MBP' + 'L'));
+    expect(steps).toEqual([step(1, boardFrom('FMLB', 'PBMF', 'BPPM'), 5, 50)]);
+  });
+
+  it('sets off another line booster in the same level', () => {
+    const steps = playSwap(boardFrom('HhMc', 'PLHF'), ...swapDown, randomTiles('FLPMB'));
+    expect(steps).toEqual([step(1, boardFrom('FLPM', 'PLMB'), 5, 50)]);
+  });
+
+  it('clears all tiles of one type with a color bomb', () => {
+    const board = boardFrom('*HM', 'HPB', 'LFH');
+    const steps = playSwap(board, { row: 0, col: 0 }, { row: 0, col: 1 }, randomTiles('BMLP'));
+    expect(steps).toEqual([step(1, boardFrom('BLP', 'MPM', 'LFB'), 4, 40, true)]);
+  });
+
+  it('clears the whole board with two color bombs', () => {
+    const board = boardFrom('**', 'HM');
+    const steps = playSwap(board, { row: 0, col: 0 }, { row: 0, col: 1 }, randomTiles('HMBP'));
+    expect(steps).toEqual([step(1, boardFrom('HB', 'MP'), 4, 40, true)]);
+  });
+
+  it('leaves a color bomb in place when a line booster hits it', () => {
+    const steps = playSwap(boardFrom('HhM*', 'PLHF'), ...swapDown, randomTiles('FLP'));
+    expect(steps).toEqual([step(1, boardFrom('FLP*', 'PLMF'), 3, 30)]);
+  });
+
+  it('does not match color bombs with each other', () => {
+    expect(findMatches(boardFrom('***'))).toEqual([]);
   });
 });
