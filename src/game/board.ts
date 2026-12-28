@@ -44,8 +44,16 @@ function randomRefillTile(random: Random): Tile {
   return randomTile(() => (roll - WILD_CHANCE) / (1 - WILD_CHANCE));
 }
 
-/** Creates a full board that has no matches and no wild cards yet. */
+/** Creates a full board without matches or wild cards, and with at least one valid move. */
 export function createBoard(random: Random = Math.random): Board {
+  let board = boardWithoutMatches(random);
+  while (!hasValidMove(board)) {
+    board = boardWithoutMatches(random);
+  }
+  return board;
+}
+
+function boardWithoutMatches(random: Random): Board {
   const board: Board = [];
   for (let row = 0; row < BOARD_SIZE; row++) {
     board.push([]);
@@ -125,6 +133,21 @@ export function findMatches(board: Board): Position[] {
     tiles
       .map((_, col) => ({ row, col }))
       .filter(({ col }) => inLine.some((p) => p.row === row && p.col === col)),
+  );
+}
+
+/** False means the game is over: no swap makes a match, and there is no color bomb to use. */
+export function hasValidMove(board: Board): boolean {
+  return board.some((tiles, row) =>
+    tiles.some((tile, col) => {
+      if (tile.type === 'bomb') return true; // A color bomb can always be swapped.
+      // Right and below are enough: the other two directions are the same swaps again.
+      const neighbours = [
+        { row, col: col + 1 },
+        { row: row + 1, col },
+      ].filter((p) => p.row < board.length && p.col < tiles.length);
+      return neighbours.some((p) => findLines(swapTiles(board, { row, col }, p)).length > 0);
+    }),
   );
 }
 

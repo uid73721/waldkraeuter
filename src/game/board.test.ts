@@ -6,6 +6,7 @@ import {
   createBoard,
   dropAndRefill,
   findMatches,
+  hasValidMove,
   playSwap,
   Random,
   swapTiles,
@@ -50,7 +51,7 @@ function step(level: number, board: Board, tilesCleared: number, points: number,
 }
 
 describe('createBoard', () => {
-  it('makes full 8x8 boards without matches', () => {
+  it('makes full 8x8 boards without matches, but with a valid move', () => {
     for (let i = 0; i < 200; i++) {
       const board = createBoard();
       expect(board).toHaveLength(BOARD_SIZE);
@@ -59,6 +60,7 @@ describe('createBoard', () => {
         expect(row.every((tile) => TILE_TYPES.some((type) => type === tile.type) && !tile.line)).toBe(true);
       }
       expect(findMatches(board)).toEqual([]);
+      expect(hasValidMove(board)).toBe(true);
     }
   });
 });
@@ -325,5 +327,30 @@ describe('wild cards', () => {
     expect(newTile(0.019)).toBe('wild');
     expect(newTile(0.02)).toBe('herb');
     expect(newTile(0.999)).toBe('flower');
+  });
+});
+
+describe('hasValidMove', () => {
+  it('is false when no swap makes a match', () => {
+    expect(hasValidMove(boardFrom('HMB', 'BHM', 'MBH'))).toBe(false);
+  });
+
+  it('finds the only match in a row', () => {
+    expect(hasValidMove(boardFrom('HHM', 'BPH'))).toBe(true);
+    expect(hasValidMove(boardFrom('HHM', 'BPL'))).toBe(false);
+  });
+
+  it('finds the only match in a column', () => {
+    expect(hasValidMove(boardFrom('HB', 'HP', 'MH'))).toBe(true);
+    expect(hasValidMove(boardFrom('HB', 'HP', 'ML'))).toBe(false);
+  });
+
+  it('is always true with a color bomb', () => {
+    expect(hasValidMove(boardFrom('HMB', 'BHM', 'MB*'))).toBe(true);
+  });
+
+  it('counts a move that only works with a golden mushroom', () => {
+    // The same board as in the first test, with a wild card in the middle.
+    expect(hasValidMove(boardFrom('HMB', 'BWM', 'MBH'))).toBe(true);
   });
 });
