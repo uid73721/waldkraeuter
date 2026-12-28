@@ -7,6 +7,7 @@ import {
   dropAndRefill,
   findMatches,
   hasValidMove,
+  isValidSwap,
   playSwap,
   Random,
   swapTiles,
@@ -352,5 +353,22 @@ describe('hasValidMove', () => {
   it('counts a move that only works with a golden mushroom', () => {
     // The same board as in the first test, with a wild card in the middle.
     expect(hasValidMove(boardFrom('HMB', 'BWM', 'MBH'))).toBe(true);
+  });
+});
+
+describe('isValidSwap', () => {
+  const board = boardFrom('HHM', 'BPH', '*LF');
+
+  it('needs a match', () => {
+    expect(isValidSwap(board, { row: 0, col: 2 }, { row: 1, col: 2 })).toBe(true);
+    expect(isValidSwap(board, { row: 0, col: 0 }, { row: 1, col: 0 })).toBe(false);
+  });
+
+  it('always allows a color bomb', () => {
+    expect(isValidSwap(board, { row: 2, col: 1 }, { row: 2, col: 0 })).toBe(true);
+  });
+
+  it('does not allow tiles that are not neighbours', () => {
+    expect(isValidSwap(board, { row: 2, col: 0 }, { row: 0, col: 0 })).toBe(false);
   });
 });
