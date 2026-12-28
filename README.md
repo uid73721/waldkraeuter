@@ -11,6 +11,9 @@ mobile development. Swap herbs, mushrooms, berries and pinecones to match
 - **Workflow:** GitHub Issues backlog -> spec -> branch -> PR -> merge,
   same agent-team process as me4aday. Agents never touch production/App Store;
   Kenneth approves and releases.
+  - One agent does a whole issue by default: spec, code and tests.
+  - Specialists such as the game-designer or playtester only join on demand.
+  - Their files are in `.claude/agents/`, the shared rules in `CLAUDE.md`.
 
 ## Run locally (Windows)
 1. `npm install`
