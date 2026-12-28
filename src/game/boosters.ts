@@ -10,14 +10,13 @@ const isSame = (a: Position, b: Position) => a.row === b.row && a.col === b.col;
  * A line of 4 leaves a line booster, a line of 5 or more leaves a color bomb.
  * It appears on the tile the player swapped, or near the middle of the line in a chain.
  */
-export function newBoosters(board: Board, lines: Line[], swapped: Position[]): NewBooster[] {
+export function newBoosters(lines: Line[], swapped: Position[]): NewBooster[] {
   const boosters: NewBooster[] = [];
-  for (const { direction, positions } of lines) {
+  for (const { type, direction, positions } of lines) {
     if (positions.length < 4) continue;
     const middle = positions[Math.floor((positions.length - 1) / 2)];
     const position = positions.find((p) => swapped.some((s) => isSame(p, s))) ?? middle;
     if (positions.length === 4) {
-      const { type } = board[position.row][position.col];
       boosters.push({ position, tile: { type, line: direction } });
     } else {
       boosters.push({ position, tile: { type: 'bomb' } });

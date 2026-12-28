@@ -27,6 +27,7 @@ const LETTERS: Record<string, Tile> = {
   b: { type: 'berry', line: 'row' },
   c: { type: 'berry', line: 'column' },
   '*': { type: 'bomb' },
+  W: { type: 'wild' },
 };
 
 function boardFrom(...rows: string[]): Board {
@@ -39,6 +40,7 @@ function randomTiles(letters: string): Random {
   return () => {
     const letter = queue.shift();
     if (!letter) throw new Error('The test ran out of tiles');
+    if (letter === 'W') return 0; // Below WILD_CHANCE
     return (TILE_TYPES.findIndex((type) => type === LETTERS[letter].type) + 0.5) / TILE_TYPES.length;
   };
 }
@@ -258,5 +260,70 @@ describe('using boosters', () => {
 
   it('does not match color bombs with each other', () => {
     expect(findMatches(boardFrom('***'))).toEqual([]);
+  });
+});
+
+describe('wild cards', () => {
+  const swapDown = [{ row: 0, col: 2 }, { row: 1, col: 2 }] as const;
+
+  it.each([
+    ['at the end of a row', ['HHW']],
+    ['in the middle of a row', ['HWH']],
+    ['at the end of a column', ['H', 'H', 'W']],
+    ['in the middle of a column', ['H', 'W', 'H']],
+  ])('completes a line %s', (_, rows) => {
+    expect(findMatches(boardFrom(...rows))).toHaveLength(3);
+  });
+
+  it('completes two lines at once and is counted once', () => {
+    expect(findMatches(boardFrom('HHWBB'))).toHaveLength(5);
+  });
+
+  it('makes no match between two different types, or only with other wild cards', () => {
+    expect(findMatches(boardFrom('HWB'))).toEqual([]);
+    expect(findMatches(boardFrom('WWW'))).toEqual([]);
+  });
+
+  it('counts towards a line of 4, and the booster gets the normal type', () => {
+    const steps = playSwap(boardFrom('HHMH', 'BPWL'), ...swapDown, randomTiles('FLB'));
+    expect(steps).toEqual([step(1, boardFrom('FLhB', 'BPML'), 4, 40)]);
+  });
+
+  it('counts towards a line of 5', () => {
+    const steps = playSwap(boardFrom('HHMHH', 'BPWLF'), ...swapDown, randomTiles('FLBP'));
+    expect(steps).toEqual([step(1, boardFrom('FL*BP', 'BPMLF'), 5, 50, true)]);
+  });
+
+  it('can continue a chain when it falls in', () => {
+    const board = boardFrom('HHM', 'BPH', 'LFB');
+    const steps = playSwap(board, ...swapDown, randomTiles('FWF' + 'FLP'));
+    expect(steps).toEqual([
+      step(1, boardFrom('FWF', 'BPM', 'LFB'), 3, 30),
+      step(2, boardFrom('FLP', 'BPM', 'LFB'), 3, 60),
+    ]);
+  });
+
+  it('is cleared by a line booster', () => {
+    const steps = playSwap(boardFrom('HhMBW', 'PLHFM'), ...swapDown, randomTiles('FLPMB'));
+    expect(steps).toEqual([step(1, boardFrom('FLPMB', 'PLMFM'), 5, 50)]);
+  });
+
+  it('stays when a color bomb clears a normal type', () => {
+    const board = boardFrom('*HW', 'HPB', 'LFM');
+    const steps = playSwap(board, { row: 0, col: 0 }, { row: 0, col: 1 }, randomTiles('BML'));
+    expect(steps).toEqual([step(1, boardFrom('BLW', 'MPB', 'LFM'), 3, 30, true)]);
+  });
+
+  it('swapped with a color bomb clears all wild cards', () => {
+    const board = boardFrom('*WH', 'HPB', 'LFW');
+    const steps = playSwap(board, { row: 0, col: 0 }, { row: 0, col: 1 }, randomTiles('FLP'));
+    expect(steps).toEqual([step(1, boardFrom('FLP', 'HPH', 'LFB'), 3, 30, true)]);
+  });
+
+  it('falls in for 2% of new tiles', () => {
+    const newTile = (roll: number) => dropAndRefill([[null]], () => roll)[0][0].type;
+    expect(newTile(0.019)).toBe('wild');
+    expect(newTile(0.02)).toBe('herb');
+    expect(newTile(0.999)).toBe('flower');
   });
 });

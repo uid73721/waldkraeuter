@@ -4,19 +4,24 @@ import { bombTargets, newBoosters, withLineBlasts } from './boosters';
 
 export const BOARD_SIZE = 8;
 export const POINTS_PER_TILE = 10;
+/** How likely a new tile from the top is a wild card: 2%, or 1 in 50. */
+export const WILD_CHANCE = 0.02;
 
 export const TILE_TYPES = ['herb', 'mushroom', 'berry', 'pinecone', 'leaf', 'flower'] as const;
 export type TileType = (typeof TILE_TYPES)[number];
 
 export type Direction = 'row' | 'column';
 
-/** A line booster has a line: the row or column it clears. A color bomb has no normal type. */
-export type Tile = { type: TileType | 'bomb'; line?: Direction };
+/**
+ * A line booster has a line: the row or column it clears.
+ * Color bombs and wild cards have no normal type.
+ */
+export type Tile = { type: TileType | 'bomb' | 'wild'; line?: Direction };
 
 export type Position = { row: number; col: number };
 
-/** 3 or more tiles of the same type next to each other. */
-export type Line = { direction: Direction; positions: Position[] };
+/** 3 or more tiles of the same type (or wild cards) next to each other. */
+export type Line = { type: TileType; direction: Direction; positions: Position[] };
 
 /** board[row][col], where row 0 is the top row. */
 export type Board = Tile[][];
@@ -31,7 +36,15 @@ function randomTile(random: Random, choices: readonly TileType[] = TILE_TYPES): 
   return { type: choices[Math.floor(random() * choices.length)] };
 }
 
-/** Creates a full board that has no matches yet. */
+/** A new tile for the top of the board: usually a normal one, sometimes a wild card. */
+function randomRefillTile(random: Random): Tile {
+  const roll = random();
+  if (roll < WILD_CHANCE) return { type: 'wild' };
+  // Stretch the rest of the range back to 0-1, so all normal types stay equally likely.
+  return randomTile(() => (roll - WILD_CHANCE) / (1 - WILD_CHANCE));
+}
+
+/** Creates a full board that has no matches and no wild cards yet. */
 export function createBoard(random: Random = Math.random): Board {
   const board: Board = [];
   for (let row = 0; row < BOARD_SIZE; row++) {
@@ -64,29 +77,44 @@ export function swapTiles(board: Board, a: Position, b: Position): Board {
   return next;
 }
 
-/** Finds every straight line of 3 or more tiles of the same type. */
+/** Finds every straight line of 3 or more tiles of the same type. Wild cards fit any type. */
 export function findLines(board: Board): Line[] {
   const rows = board.map((tiles, row) => tiles.map((_, col) => ({ row, col })));
   const columns = board[0].map((_, col) => board.map((_, row) => ({ row, col })));
-  return [
-    ...rows.flatMap((positions) => linesAlong(board, positions, 'row')),
-    ...columns.flatMap((positions) => linesAlong(board, positions, 'column')),
-  ];
+  // Look for each type separately, so one wild card can be part of two different lines.
+  return TILE_TYPES.flatMap((type) => [
+    ...rows.flatMap((positions) => linesAlong(board, positions, 'row', type)),
+    ...columns.flatMap((positions) => linesAlong(board, positions, 'column', type)),
+  ]);
 }
 
-/** Walks along one row or column and collects the lines in it. */
-function linesAlong(board: Board, positions: Position[], direction: Direction): Line[] {
+/** Walks along one row or column and collects the lines of one type in it. */
+function linesAlong(
+  board: Board,
+  positions: Position[],
+  direction: Direction,
+  type: TileType,
+): Line[] {
   const typeAt = ({ row, col }: Position) => board[row][col].type;
   const lines: Line[] = [];
-  let start = 0;
-  for (let end = 1; end <= positions.length; end++) {
-    const sameType = end < positions.length && typeAt(positions[end]) === typeAt(positions[start]);
-    if (sameType) continue;
-    if (end - start >= 3 && typeAt(positions[start]) !== 'bomb') {
-      lines.push({ direction, positions: positions.slice(start, end) });
+  let run: Position[] = [];
+
+  function endRun() {
+    // Wild cards alone are not a line: at least one normal tile is needed.
+    if (run.length >= 3 && run.some((position) => typeAt(position) === type)) {
+      lines.push({ type, direction, positions: run });
     }
-    start = end;
+    run = [];
   }
+
+  for (const position of positions) {
+    if (typeAt(position) === type || typeAt(position) === 'wild') {
+      run.push(position);
+    } else {
+      endRun();
+    }
+  }
+  endRun();
   return lines;
 }
 
@@ -115,7 +143,7 @@ export function dropAndRefill(board: BoardWithGaps, random: Random = Math.random
   for (let col = 0; col < board[0].length; col++) {
     const remaining = board.map((row) => row[col]).filter((tile) => tile !== null);
     const missing = board.length - remaining.length;
-    const newTiles = Array.from({ length: missing }, () => randomTile(random));
+    const newTiles = Array.from({ length: missing }, () => randomRefillTile(random));
     [...newTiles, ...remaining].forEach((tile, row) => {
       next[row][col] = tile;
     });
@@ -159,7 +187,7 @@ export function playSwap(
     if (matched.length === 0) break;
 
     const cleared = withLineBlasts(next, matched);
-    const boosters = usesBomb ? [] : newBoosters(next, findLines(next), level === 1 ? [a, b] : []);
+    const boosters = usesBomb ? [] : newBoosters(findLines(next), level === 1 ? [a, b] : []);
 
     const withGaps = clearTiles(next, cleared);
     for (const { position, tile } of boosters) {
