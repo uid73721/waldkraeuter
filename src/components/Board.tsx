@@ -10,17 +10,20 @@ const MAX_TILE_SIZE = 64;
 
 type Props = {
   board: BoardData;
+  /** While true, taps are ignored. */
+  disabled: boolean;
   onSelect: () => void;
   onSwap: (a: Position, b: Position) => void;
 };
 
-export function Board({ board, onSelect, onSwap }: Props) {
+export function Board({ board, disabled, onSelect, onSwap }: Props) {
   const [selected, setSelected] = useState<Position | null>(null);
   const { width } = useWindowDimensions();
   const boardWidth = width - 2 * (SCREEN_MARGIN + BOARD_PADDING);
   const tileSize = Math.min(Math.floor(boardWidth / BOARD_SIZE), MAX_TILE_SIZE);
 
   function handlePress(pressed: Position) {
+    if (disabled) return;
     if (selected && areAdjacent(selected, pressed)) {
       onSwap(selected, pressed);
       setSelected(null);
