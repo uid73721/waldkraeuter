@@ -5,12 +5,14 @@ import { Button } from './Button';
 
 type Props = {
   score: number;
+  best: number;
+  isNewBest: boolean;
   moves: number;
   muteButton: React.ReactNode;
   onNewGame: () => void;
 };
 
-export function GameOver({ score, moves, muteButton, onNewGame }: Props) {
+export function GameOver({ score, best, isNewBest, moves, muteButton, onNewGame }: Props) {
   return (
     <>
       <Text style={TITLE}>Game over</Text>
@@ -18,6 +20,7 @@ export function GameOver({ score, moves, muteButton, onNewGame }: Props) {
       <View style={styles.result}>
         <Text style={styles.text}>Final score</Text>
         <Text style={styles.score}>{score}</Text>
+        <Text style={styles.text}>{isNewBest ? 'New best score!' : `Best: ${best}`}</Text>
         <Text style={styles.text}>Moves: {moves}</Text>
       </View>
       <View style={styles.buttons}>

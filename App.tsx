@@ -16,6 +16,7 @@ import { ChainStep, createBoard, hasValidMove, playSwap, Position } from './src/
 import { emptyMeter, isMeterFull, placeBoosters, Prize, totalPoints } from './src/game/bonus';
 import type { Strike } from './src/game/boosters';
 import { dropRate, matchSound } from './src/game/matchSound';
+import { useBestScore } from './src/storage/useBestScore';
 import { COLORS, TITLE } from './src/theme';
 
 const CHAIN_PAUSE_MS = 700;
@@ -35,6 +36,7 @@ export default function App() {
   const [nextScreen, setNextScreen] = useState<'bonus' | 'gameOver' | null>(null); // Opens soon.
   const [gameNumber, setGameNumber] = useState(1);
   const { muted, toggleMuted, play } = useGameSounds();
+  const { best, isNewBest, startBestScore } = useBestScore(score);
   const { shakeStyle, numberStyle } = useChainEffect(chainLevel);
 
   // Show the rest of a chain one level at a time. React runs the cleanup (clearTimeout)
@@ -106,6 +108,7 @@ export default function App() {
   }
 
   function startNewGame() {
+    startBestScore();
     setBoard(createBoard());
     setScore(0);
     setMoves(0);
@@ -138,13 +141,33 @@ export default function App() {
             <BonusRound play={play} muteButton={muteButton} onFinish={finishBonus} />
           )}
           {screen === 'gameOver' && (
-            <GameOver score={score} moves={moves} muteButton={muteButton} onNewGame={startNewGame} />
+            <GameOver
+              score={score}
+              best={best}
+              isNewBest={isNewBest}
+              moves={moves}
+              muteButton={muteButton}
+              onNewGame={startNewGame}
+            />
           )}
           {screen === 'game' && (
             <Animated.View style={[styles.game, shakeStyle]}>
-              <Text style={styles.title}>Waldkräuter</Text>
+              {/* Buttons are up here, away from the thumb that swipes the tiles. */}
+              <View style={styles.header}>
+                <Button label="New game" variant="secondary" onPress={startNewGame} />
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  maxFontSizeMultiplier={1.2}
+                  style={styles.title}
+                >
+                  Waldkräuter
+                </Text>
+                {muteButton}
+              </View>
               <View style={styles.stats}>
                 <StatBox label="Score" value={`${score}`} />
+                <StatBox label="Best" value={`${best}`} />
                 <StatBox label="Moves" value={`${moves}`} />
                 {/* Always shown, even without a chain, so the board does not jump. */}
                 <StatBox
@@ -167,10 +190,6 @@ export default function App() {
                 />
                 <ChainNumber level={chainLevel} style={numberStyle} />
               </View>
-              <View style={styles.buttons}>
-                <Button label="New game" variant="secondary" onPress={startNewGame} />
-                {muteButton}
-              </View>
             </Animated.View>
           )}
         </FadeIn>
@@ -192,18 +211,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 16,
   },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    width: '92%',
+    maxWidth: 520,
+    gap: 8,
+  },
   title: {
     ...TITLE,
-    fontSize: 24,
+    flex: 1,
+    textAlign: 'center',
+    fontSize: 20,
   },
   stats: {
     flexDirection: 'row',
     width: '92%',
     maxWidth: 520,
     gap: 8,
-  },
-  buttons: {
-    flexDirection: 'row',
-    gap: 16,
   },
 });
