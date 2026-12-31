@@ -48,7 +48,8 @@ function randomTiles(letters: string): Random {
 }
 
 function step(level: number, board: Board, tilesCleared: number, points: number, colorBomb = false) {
-  return { level, board, tilesCleared, points, colorBomb };
+  // Strikes and matches have their own tests below.
+  return expect.objectContaining({ level, board, tilesCleared, points, colorBomb });
 }
 
 describe('createBoard', () => {
@@ -259,6 +260,37 @@ describe('using boosters', () => {
   it('leaves a color bomb in place when a line booster hits it', () => {
     const steps = playSwap(boardFrom('HhM*', 'PLHF'), ...swapDown, randomTiles('FLP'));
     expect(steps).toEqual([step(1, boardFrom('FLP*', 'PLMF'), 3, 30)]);
+  });
+
+  it('tells the screen which row a booster strikes, and how the board looked before', () => {
+    const steps = playSwap(boardFrom('HhMB', 'PLHF'), ...swapDown, randomTiles('FLPM'));
+    expect(steps?.[0].strikes).toEqual([{ direction: 'row', index: 0 }]);
+    expect(steps?.[0].before).toEqual(boardFrom('HhHB', 'PLMF'));
+  });
+
+  it('strikes every line once when boosters set each other off', () => {
+    const steps = playSwap(boardFrom('hhMc', 'PLHF'), ...swapDown, randomTiles('FLPMB'));
+    expect(steps?.[0].strikes).toEqual([
+      { direction: 'row', index: 0 },
+      { direction: 'column', index: 3 },
+    ]);
+  });
+
+  it('strikes when a color bomb clears a booster', () => {
+    const board = boardFrom('*HM', 'vPB', 'LFB');
+    const steps = playSwap(board, { row: 0, col: 0 }, { row: 0, col: 1 }, randomTiles('BMLP'));
+    expect(steps?.[0].strikes).toEqual([{ direction: 'column', index: 0 }]);
+  });
+
+  it('does not strike for a new booster or a match without one', () => {
+    const steps = playSwap(boardFrom('HHMH', 'PLHF'), ...swapDown, randomTiles('FLP'));
+    expect(steps?.map(({ strikes }) => strikes)).toEqual([[]]);
+  });
+
+  it('counts the lines that clear at the same time', () => {
+    const board = boardFrom('HHMHH', 'MMHPL');
+    const steps = playSwap(board, ...swapDown, randomTiles('FLPBFLPB'));
+    expect(steps?.[0].matches).toBe(2);
   });
 
   it('does not match color bombs with each other', () => {

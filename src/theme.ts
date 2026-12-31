@@ -12,6 +12,7 @@ export const COLORS = {
   rust: '#8a3d12', // Chains, the wheel pointer and the final score.
   meter: '#f2c14e',
   gold: '#e3a812',
+  lightning: '#ffdb5c',
   white: '#fff',
 };
 

@@ -1,8 +1,11 @@
 // Booster rules: which matches leave a booster, and what boosters clear.
 
-import type { Board, Line, Position, Tile } from './board';
+import type { Board, Direction, Line, Position, Tile } from './board';
 
 export type NewBooster = { position: Position; tile: Tile };
+
+/** A whole row or column that a line booster clears. */
+export type Strike = { direction: Direction; index: number };
 
 const isSame = (a: Position, b: Position) => a.row === b.row && a.col === b.col;
 
@@ -57,6 +60,19 @@ export function withLineBlasts(board: Board, cleared: Position[]): Position[] {
     result.push(...hit);
   }
   return result;
+}
+
+/** The rows and columns struck by the line boosters among the cleared tiles, each once. */
+export function findStrikes(board: Board, cleared: Position[]): Strike[] {
+  const strikes: Strike[] = [];
+  for (const { row, col } of cleared) {
+    const { line } = board[row][col];
+    if (!line) continue;
+    const index = line === 'row' ? row : col;
+    if (strikes.some((s) => s.direction === line && s.index === index)) continue;
+    strikes.push({ direction: line, index });
+  }
+  return strikes;
 }
 
 function allPositions(board: Board): Position[] {

@@ -9,18 +9,25 @@ import {
 } from 'react-native';
 
 import { areAdjacent, Board as BoardData, BOARD_SIZE, isValidSwap, Position } from '../game/board';
+import type { Strike } from '../game/boosters';
 import { Axis, isFarEnough, slideDistance, swipeAxis, swipeTarget } from '../game/swipe';
 import { COLORS } from '../theme';
+import { Lightning } from './Lightning';
 import { Tile } from './Tile';
+import { useReduceMotion } from './useReduceMotion';
 
 const SCREEN_MARGIN = 12;
 const BOARD_PADDING = 4;
 const MAX_TILE_SIZE = 64;
 const FINISH_MS = 100;
 const SLIDE_BACK_MS = 150;
+const SHAKE_MS = 300;
+const SHAKE_DISTANCE = 4;
 
 type Props = {
   board: BoardData;
+  /** Rows and columns that lightning strikes right now. */
+  strikes: Strike[];
   /** While true, taps and swipes are ignored. */
   disabled: boolean;
   onSelect: () => void;
@@ -32,7 +39,7 @@ type Drag = { start: Position; axis: Axis; target: Position | null };
 
 const isSame = (a: Position | null, b: Position | null) => a?.row === b?.row && a?.col === b?.col;
 
-export function Board({ board, disabled, onSelect, onSwap }: Props) {
+export function Board({ board, strikes, disabled, onSelect, onSwap }: Props) {
   const [selected, setSelected] = useState<Position | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const { width } = useWindowDimensions();
@@ -45,6 +52,16 @@ export function Board({ board, disabled, onSelect, onSwap }: Props) {
 
   // If the board disappears (New game), stop sliding, so an old swipe cannot swap new tiles.
   useEffect(() => () => offset.stopAnimation(), [offset]);
+
+  const reduceMotion = useReduceMotion();
+  const shake = useAnimatedValue(0); // Goes from 0 (start) to 1 (done).
+
+  useEffect(() => {
+    if (strikes.length === 0 || reduceMotion) return;
+    // The same tiles also slide without the native driver, and the two cannot be mixed.
+    Animated.timing(shake, { toValue: 1, duration: SHAKE_MS, useNativeDriver: false }).start();
+    return () => shake.setValue(0);
+  }, [strikes]);
 
   function handlePress(pressed: Position) {
     if (disabled || sliding.current) return;
@@ -137,6 +154,16 @@ export function Board({ board, disabled, onSelect, onSwap }: Props) {
     };
   }
 
+  function shakeStyle({ row, col }: Position) {
+    const isStruck = strikes.some((s) => s.index === (s.direction === 'row' ? row : col));
+    if (!isStruck) return null;
+    const translateX = shake.interpolate({
+      inputRange: [0, 0.2, 0.4, 0.6, 0.8, 1],
+      outputRange: [0, -SHAKE_DISTANCE, SHAKE_DISTANCE, -SHAKE_DISTANCE, SHAKE_DISTANCE, 0],
+    });
+    return { transform: [{ translateX }] };
+  }
+
   return (
     <View
       style={styles.board}
@@ -153,7 +180,7 @@ export function Board({ board, disabled, onSelect, onSwap }: Props) {
           {tiles.map((tile, col) => (
             <Animated.View
               key={col}
-              style={slideStyle({ row, col })}
+              style={slideStyle({ row, col }) ?? shakeStyle({ row, col })}
               onStartShouldSetResponderCapture={(event) => {
                 rememberTouch({ row, col }, event);
                 return false; // Only take a note. The tile still gets the tap.
@@ -169,6 +196,7 @@ export function Board({ board, disabled, onSelect, onSwap }: Props) {
           ))}
         </View>
       ))}
+      <Lightning strikes={strikes} tileSize={tileSize} padding={BOARD_PADDING} />
     </View>
   );
 }

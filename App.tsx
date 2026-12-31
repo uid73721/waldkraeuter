@@ -14,10 +14,13 @@ import { GameOver } from './src/components/GameOver';
 import { StatBox } from './src/components/StatBox';
 import { ChainStep, createBoard, hasValidMove, playSwap, Position } from './src/game/board';
 import { emptyMeter, isMeterFull, placeBoosters, Prize, totalPoints } from './src/game/bonus';
+import type { Strike } from './src/game/boosters';
 import { dropRate, matchSound } from './src/game/matchSound';
 import { COLORS, TITLE } from './src/theme';
 
 const CHAIN_PAUSE_MS = 700;
+const STRIKE_MS = 350;
+const FLOCK_RATE = 1.3;
 const SCREEN_PAUSE_MS = 1000;
 
 export default function App() {
@@ -26,6 +29,7 @@ export default function App() {
   const [moves, setMoves] = useState(0);
   const [chainLevel, setChainLevel] = useState(1);
   const [stepsLeft, setStepsLeft] = useState<ChainStep[]>([]);
+  const [strikes, setStrikes] = useState<Strike[]>([]); // Lines with lightning right now.
   const [meter, setMeter] = useState(0);
   const [screen, setScreen] = useState<'game' | 'bonus' | 'gameOver'>('game');
   const [nextScreen, setNextScreen] = useState<'bonus' | 'gameOver' | null>(null); // Opens soon.
@@ -34,12 +38,13 @@ export default function App() {
   const { shakeStyle, numberStyle } = useChainEffect(chainLevel);
 
   // Show the rest of a chain one level at a time. React runs the cleanup (clearTimeout)
-  // when stepsLeft changes, so starting a new game also stops the chain.
+  // when stepsLeft changes, so starting a new game also stops the chain and the lightning.
   useEffect(() => {
     if (stepsLeft.length === 0) return;
-    const timer = setTimeout(() => showNextStep(stepsLeft), CHAIN_PAUSE_MS);
+    const pause = strikes.length > 0 ? STRIKE_MS : CHAIN_PAUSE_MS;
+    const timer = setTimeout(() => showNextStep(stepsLeft), pause);
     return () => clearTimeout(timer);
-  }, [stepsLeft]);
+  }, [stepsLeft, strikes]);
 
   // Leave a moment to see the board before another screen opens.
   useEffect(() => {
@@ -57,7 +62,16 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [nextScreen]);
 
-  function showNextStep([step, ...rest]: ChainStep[]) {
+  function showNextStep(steps: ChainStep[]) {
+    const [step, ...rest] = steps;
+    // Lightning first: show the tiles once more, and clear them after STRIKE_MS.
+    if (step.strikes.length > 0 && strikes.length === 0) {
+      setBoard(step.before);
+      setStepsLeft(steps);
+      setStrikes(step.strikes);
+      return;
+    }
+    setStrikes([]);
     setBoard(step.board);
     setScore((current) => current + step.points);
     setChainLevel(step.level);
@@ -70,14 +84,16 @@ export default function App() {
       if (isMeterFull(newMeter)) setNextScreen('bonus');
       else if (!hasValidMove(step.board)) setNextScreen('gameOver');
     }
-    const sound = matchSound(step.level, step.tilesCleared, step.colorBomb);
-    play(sound, sound === 'drop' ? dropRate(step.level) : 1);
+    const sound = matchSound(step.level, step.tilesCleared, step.colorBomb, step.matches);
+    if (sound === 'drop') play(sound, dropRate(step.level));
+    else play(sound, sound === 'flock' ? FLOCK_RATE : 1);
   }
 
   function handleSwap(a: Position, b: Position) {
     const steps = playSwap(board, a, b);
     if (!steps) return; // No match: the board stays as it was and no move is used.
     setMoves(moves + 1);
+    setChainLevel(1);
     showNextStep(steps);
   }
 
@@ -95,6 +111,7 @@ export default function App() {
     setMoves(0);
     setChainLevel(1);
     setStepsLeft([]);
+    setStrikes([]);
     setMeter(0);
     setScreen('game');
     setNextScreen(null);
@@ -143,6 +160,7 @@ export default function App() {
                 <Board
                   key={gameNumber}
                   board={board}
+                  strikes={strikes}
                   disabled={stepsLeft.length > 0 || nextScreen !== null}
                   onSelect={() => play('tap')}
                   onSwap={handleSwap}
