@@ -6,16 +6,16 @@ import { restartSound } from './restartSound';
 
 const tapFile = require('../../assets/sounds/tap.mp3');
 const rustleFile = require('../../assets/sounds/rustle.mp3');
-const chimeFile = require('../../assets/sounds/chime.mp3');
-const cascadeFile = require('../../assets/sounds/cascade.mp3');
-const fanfareFile = require('../../assets/sounds/fanfare.mp3');
+const birdFile = require('../../assets/sounds/bird.mp3');
+const dropFile = require('../../assets/sounds/drop.mp3');
+const owlFile = require('../../assets/sounds/owl.mp3');
 
 // Load the files before the first screen appears, so the first sound is not late.
 preload(tapFile);
 preload(rustleFile);
-preload(chimeFile);
-preload(cascadeFile);
-preload(fanfareFile);
+preload(birdFile);
+preload(dropFile);
+preload(owlFile);
 
 // Keep the phone's audio on between sounds, so the next one starts without a delay.
 const playerOptions = { keepAudioSessionActive: true };
@@ -27,9 +27,9 @@ export function useGameSounds() {
   const players = {
     tap: useAudioPlayer(tapFile, playerOptions),
     rustle: useAudioPlayer(rustleFile, playerOptions),
-    chime: useAudioPlayer(chimeFile, playerOptions),
-    cascade: useAudioPlayer(cascadeFile, playerOptions),
-    fanfare: useAudioPlayer(fanfareFile, playerOptions),
+    bird: useAudioPlayer(birdFile, playerOptions),
+    drop: useAudioPlayer(dropFile, playerOptions),
+    owl: useAudioPlayer(owlFile, playerOptions),
   };
 
   useEffect(() => {

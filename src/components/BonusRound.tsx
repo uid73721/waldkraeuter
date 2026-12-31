@@ -55,7 +55,7 @@ export function BonusRound({ play, muteButton, onFinish }: Props) {
       const prize = WHEEL[field];
       setPrizes([...prizes, prize]);
       setTurning(false);
-      play(prize.kind === 'points' ? 'chime' : 'fanfare');
+      play(prize.kind === 'points' ? 'bird' : 'owl');
     });
   }
 
