@@ -3,7 +3,7 @@ import { Animated, Easing, StyleSheet, Text, useAnimatedValue, View } from 'reac
 
 import type { SoundName } from '../audio/useGameSounds';
 import { FREE_SPINS, Prize, spinWheel, WHEEL } from '../game/bonus';
-import { COLORS, FONT, TITLE } from '../theme';
+import { COLORS, FONT, TITLE, WHEEL_COLORS } from '../theme';
 import { Button } from './Button';
 import { LineBadge } from './LineBadge';
 
@@ -23,6 +23,12 @@ type Props = {
 function prizeName(prize: Prize): string {
   if (prize.kind === 'points') return `${prize.points} points`;
   return prize.kind === 'line' ? 'line booster' : '🌟 color bomb';
+}
+
+function prizeColor(prize: Prize): string {
+  if (prize.kind !== 'points') return WHEEL_COLORS[prize.kind];
+  if (prize.points >= 150) return WHEEL_COLORS.points150;
+  return prize.points >= 100 ? WHEEL_COLORS.points100 : WHEEL_COLORS.points50;
 }
 
 export function BonusRound({ play, muteButton, onFinish }: Props) {
@@ -66,7 +72,7 @@ export function BonusRound({ play, muteButton, onFinish }: Props) {
           {WHEEL.map((prize, field) => (
             // Each layer covers the whole wheel and is turned, so its label lands on its field.
             <View key={field} style={[styles.layer, turnedBy(field * FIELD_DEGREES)]}>
-              <View style={[styles.field, field % 2 === 1 && styles.lightField]} />
+              <View style={[styles.field, { borderTopColor: prizeColor(prize) }]} />
               <WheelLabel prize={prize} />
             </View>
           ))}
@@ -144,10 +150,6 @@ const styles = StyleSheet.create({
     borderTopWidth: FIELD_HEIGHT,
     borderLeftColor: 'transparent',
     borderRightColor: 'transparent',
-    borderTopColor: COLORS.box,
-  },
-  lightField: {
-    borderTopColor: COLORS.plate,
   },
   prize: {
     marginTop: 24,

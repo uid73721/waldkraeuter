@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Animated, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { useGameSounds } from './src/audio/useGameSounds';
@@ -8,6 +8,7 @@ import { Board } from './src/components/Board';
 import { BonusMeter } from './src/components/BonusMeter';
 import { BonusRound } from './src/components/BonusRound';
 import { Button } from './src/components/Button';
+import { ChainNumber, useChainEffect } from './src/components/ChainEffect';
 import { FadeIn } from './src/components/FadeIn';
 import { GameOver } from './src/components/GameOver';
 import { StatBox } from './src/components/StatBox';
@@ -30,6 +31,7 @@ export default function App() {
   const [nextScreen, setNextScreen] = useState<'bonus' | 'gameOver' | null>(null); // Opens soon.
   const [gameNumber, setGameNumber] = useState(1);
   const { muted, toggleMuted, play } = useGameSounds();
+  const { shakeStyle, numberStyle } = useChainEffect(chainLevel);
 
   // Show the rest of a chain one level at a time. React runs the cleanup (clearTimeout)
   // when stepsLeft changes, so starting a new game also stops the chain.
@@ -122,7 +124,7 @@ export default function App() {
             <GameOver score={score} moves={moves} muteButton={muteButton} onNewGame={startNewGame} />
           )}
           {screen === 'game' && (
-            <>
+            <Animated.View style={[styles.game, shakeStyle]}>
               <Text style={styles.title}>Waldkräuter</Text>
               <View style={styles.stats}>
                 <StatBox label="Score" value={`${score}`} />
@@ -137,18 +139,21 @@ export default function App() {
               </View>
               <BonusMeter meter={meter} />
               {/* A new key makes React start a fresh Board, which clears the selected tile. */}
-              <Board
-                key={gameNumber}
-                board={board}
-                disabled={stepsLeft.length > 0 || nextScreen !== null}
-                onSelect={() => play('tap')}
-                onSwap={handleSwap}
-              />
+              <View>
+                <Board
+                  key={gameNumber}
+                  board={board}
+                  disabled={stepsLeft.length > 0 || nextScreen !== null}
+                  onSelect={() => play('tap')}
+                  onSwap={handleSwap}
+                />
+                <ChainNumber level={chainLevel} style={numberStyle} />
+              </View>
               <View style={styles.buttons}>
                 <Button label="New game" variant="secondary" onPress={startNewGame} />
                 {muteButton}
               </View>
-            </>
+            </Animated.View>
           )}
         </FadeIn>
         <StatusBar style="dark" />
@@ -163,6 +168,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: COLORS.page,
+  },
+  game: {
+    alignSelf: 'stretch',
+    alignItems: 'center',
+    gap: 16,
   },
   title: {
     ...TITLE,
