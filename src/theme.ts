@@ -15,6 +15,15 @@ export const COLORS = {
   white: '#fff',
 };
 
+// One color for each prize on the bonus wheel.
+export const WHEEL_COLORS = {
+  points50: '#b5dc7e', // Leaf green
+  points100: '#c3b3f2', // Berry purple
+  points150: '#ffab6b', // Maple orange
+  line: '#ffb8c4', // Mushroom pink
+  bomb: '#ffdb5c', // Sun yellow
+};
+
 // The iPhone's built-in rounded font. Other devices use their normal font.
 export const FONT = Platform.select({ ios: 'ui-rounded' });
 
