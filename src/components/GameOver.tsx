@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
+import { COLORS, FONT, TITLE } from '../theme';
 import { Button } from './Button';
 
 type Props = {
@@ -12,7 +13,7 @@ type Props = {
 export function GameOver({ score, moves, muteButton, onNewGame }: Props) {
   return (
     <>
-      <Text style={styles.title}>Game over</Text>
+      <Text style={TITLE}>Game over</Text>
       <Text style={styles.text}>No more moves in the forest.</Text>
       <View style={styles.result}>
         <Text style={styles.text}>Final score</Text>
@@ -28,14 +29,10 @@ export function GameOver({ score, moves, muteButton, onNewGame }: Props) {
 }
 
 const styles = StyleSheet.create({
-  title: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    color: '#2f4a2b',
-  },
   text: {
+    fontFamily: FONT,
     fontSize: 20,
-    color: '#2f4a2b',
+    color: COLORS.green,
   },
   result: {
     alignItems: 'center',
@@ -43,12 +40,13 @@ const styles = StyleSheet.create({
     paddingVertical: 24,
     paddingHorizontal: 48,
     borderRadius: 12,
-    backgroundColor: '#dfe8d5',
+    backgroundColor: COLORS.box,
   },
   score: {
+    fontFamily: FONT,
     fontSize: 56,
     fontWeight: 'bold',
-    color: '#b3541e',
+    color: COLORS.rust,
   },
   buttons: {
     flexDirection: 'row',

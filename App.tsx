@@ -8,10 +8,13 @@ import { Board } from './src/components/Board';
 import { BonusMeter } from './src/components/BonusMeter';
 import { BonusRound } from './src/components/BonusRound';
 import { Button } from './src/components/Button';
+import { FadeIn } from './src/components/FadeIn';
 import { GameOver } from './src/components/GameOver';
+import { StatBox } from './src/components/StatBox';
 import { ChainStep, createBoard, hasValidMove, playSwap, Position } from './src/game/board';
 import { emptyMeter, isMeterFull, placeBoosters, Prize, totalPoints } from './src/game/bonus';
 import { cascadeRate, matchSound } from './src/game/matchSound';
+import { COLORS, TITLE } from './src/theme';
 
 const CHAIN_PAUSE_MS = 700;
 const SCREEN_PAUSE_MS = 1000;
@@ -96,10 +99,13 @@ export default function App() {
     setGameNumber(gameNumber + 1);
   }
 
+  const hasChain = chainLevel > 1;
+
   const muteButton = (
     <Button
       label={muted ? '🔇' : '🔊'}
       accessibilityLabel={muted ? 'Turn sound on' : 'Turn sound off'}
+      variant="secondary"
       onPress={toggleMuted}
     />
   );
@@ -107,36 +113,44 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <SafeAreaView style={styles.screen}>
-        {screen === 'bonus' && (
-          <BonusRound play={play} muteButton={muteButton} onFinish={finishBonus} />
-        )}
-        {screen === 'gameOver' && (
-          <GameOver score={score} moves={moves} muteButton={muteButton} onNewGame={startNewGame} />
-        )}
-        {screen === 'game' && (
-          <>
-            <Text style={styles.title}>Waldkräuter</Text>
-            <View style={styles.stats}>
-              <Text style={styles.stat}>Score: {score}</Text>
-              <Text style={styles.stat}>Moves: {moves}</Text>
-            </View>
-            <BonusMeter meter={meter} />
-            {/* Always shown, even when empty, so the board does not jump. */}
-            <Text style={styles.chain}>{chainLevel > 1 ? `Chain x${chainLevel}` : ' '}</Text>
-            {/* A new key makes React start a fresh Board, which clears the selected tile. */}
-            <Board
-              key={gameNumber}
-              board={board}
-              disabled={stepsLeft.length > 0 || nextScreen !== null}
-              onSelect={() => play('tap')}
-              onSwap={handleSwap}
-            />
-            <View style={styles.buttons}>
-              <Button label="New game" onPress={startNewGame} />
-              {muteButton}
-            </View>
-          </>
-        )}
+        {/* A new key makes each screen fade in. */}
+        <FadeIn key={screen}>
+          {screen === 'bonus' && (
+            <BonusRound play={play} muteButton={muteButton} onFinish={finishBonus} />
+          )}
+          {screen === 'gameOver' && (
+            <GameOver score={score} moves={moves} muteButton={muteButton} onNewGame={startNewGame} />
+          )}
+          {screen === 'game' && (
+            <>
+              <Text style={styles.title}>Waldkräuter</Text>
+              <View style={styles.stats}>
+                <StatBox label="Score" value={`${score}`} />
+                <StatBox label="Moves" value={`${moves}`} />
+                {/* Always shown, even without a chain, so the board does not jump. */}
+                <StatBox
+                  label="Chain"
+                  value={hasChain ? `x${chainLevel}` : '–'}
+                  spokenValue={hasChain ? `x${chainLevel}` : 'none'}
+                  highlighted={hasChain}
+                />
+              </View>
+              <BonusMeter meter={meter} />
+              {/* A new key makes React start a fresh Board, which clears the selected tile. */}
+              <Board
+                key={gameNumber}
+                board={board}
+                disabled={stepsLeft.length > 0 || nextScreen !== null}
+                onSelect={() => play('tap')}
+                onSwap={handleSwap}
+              />
+              <View style={styles.buttons}>
+                <Button label="New game" variant="secondary" onPress={startNewGame} />
+                {muteButton}
+              </View>
+            </>
+          )}
+        </FadeIn>
         <StatusBar style="dark" />
       </SafeAreaView>
     </SafeAreaProvider>
@@ -148,29 +162,20 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 16,
-    backgroundColor: '#f4f1e6',
+    backgroundColor: COLORS.page,
   },
   title: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    color: '#2f4a2b',
+    ...TITLE,
+    fontSize: 24,
   },
   stats: {
     flexDirection: 'row',
-    gap: 32,
-  },
-  chain: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#b3541e',
+    width: '92%',
+    maxWidth: 520,
+    gap: 8,
   },
   buttons: {
     flexDirection: 'row',
     gap: 16,
-  },
-  stat: {
-    fontSize: 20,
-    color: '#2f4a2b',
   },
 });

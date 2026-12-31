@@ -10,6 +10,7 @@ import {
 
 import { areAdjacent, Board as BoardData, BOARD_SIZE, isValidSwap, Position } from '../game/board';
 import { Axis, isFarEnough, slideDistance, swipeAxis, swipeTarget } from '../game/swipe';
+import { COLORS } from '../theme';
 import { Tile } from './Tile';
 
 const SCREEN_MARGIN = 12;
@@ -175,8 +176,8 @@ export function Board({ board, disabled, onSelect, onSwap }: Props) {
 const styles = StyleSheet.create({
   board: {
     padding: BOARD_PADDING,
-    borderRadius: 12,
-    backgroundColor: '#dfe8d5',
+    borderRadius: 16,
+    backgroundColor: COLORS.board,
   },
   row: {
     flexDirection: 'row',
