@@ -30,6 +30,8 @@ export function useGameSounds() {
     bird: useAudioPlayer(birdFile, playerOptions),
     drop: useAudioPlayer(dropFile, playerOptions),
     owl: useAudioPlayer(owlFile, playerOptions),
+    // The bird stands in until there is a sound of a flock flying up (#13).
+    flock: useAudioPlayer(birdFile, playerOptions),
   };
 
   useEffect(() => {

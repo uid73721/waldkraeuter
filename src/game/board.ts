@@ -1,6 +1,7 @@
 // Match-3 rules as pure functions: no React in here, and no input is ever modified.
 
-import { bombTargets, newBoosters, withLineBlasts } from './boosters';
+import { bombTargets, findStrikes, newBoosters, withLineBlasts } from './boosters';
+import type { Strike } from './boosters';
 
 export const BOARD_SIZE = 8;
 export const POINTS_PER_TILE = 10;
@@ -183,8 +184,14 @@ export function dropAndRefill(board: BoardWithGaps, random: Random = Math.random
 /** One level of a chain reaction. Level 1 is the match the player made. */
 export type ChainStep = {
   level: number;
+  /** The board right before this level's tiles were cleared. */
+  before: Board;
   /** The board after this level's tiles were cleared, dropped and refilled. */
   board: Board;
+  /** The rows and columns that line boosters clear at this level. */
+  strikes: Strike[];
+  /** How many lines of 3 or more clear at the same time. */
+  matches: number;
   tilesCleared: number;
   points: number;
   /** True if this level made or used a color bomb. */
@@ -216,7 +223,9 @@ export function playSwap(
     if (matched.length === 0) break;
 
     const cleared = withLineBlasts(next, matched);
-    const boosters = usesBomb ? [] : newBoosters(findLines(next), level === 1 ? [a, b] : []);
+    const lines = usesBomb ? [] : findLines(next);
+    const boosters = newBoosters(lines, level === 1 ? [a, b] : []);
+    const before = next;
 
     const withGaps = clearTiles(next, cleared);
     for (const { position, tile } of boosters) {
@@ -226,7 +235,10 @@ export function playSwap(
 
     steps.push({
       level,
+      before,
       board: next,
+      strikes: findStrikes(before, cleared),
+      matches: lines.length,
       tilesCleared: cleared.length,
       points: cleared.length * POINTS_PER_TILE * level,
       colorBomb: usesBomb || boosters.some(({ tile }) => tile.type === 'bomb'),
