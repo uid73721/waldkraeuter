@@ -14,7 +14,7 @@ import { GameOver } from './src/components/GameOver';
 import { StatBox } from './src/components/StatBox';
 import { ChainStep, createBoard, hasValidMove, playSwap, Position } from './src/game/board';
 import { emptyMeter, isMeterFull, placeBoosters, Prize, totalPoints } from './src/game/bonus';
-import { cascadeRate, matchSound } from './src/game/matchSound';
+import { dropRate, matchSound } from './src/game/matchSound';
 import { COLORS, TITLE } from './src/theme';
 
 const CHAIN_PAUSE_MS = 700;
@@ -49,7 +49,7 @@ export default function App() {
       setScreen(nextScreen);
       if (nextScreen === 'bonus') {
         setMeter(emptyMeter);
-        play('fanfare');
+        play('owl');
       } else {
         play('rustle', 0.5); // Half speed sounds lower and slower, like wind dying down.
       }
@@ -71,7 +71,7 @@ export default function App() {
       else if (!hasValidMove(step.board)) setNextScreen('gameOver');
     }
     const sound = matchSound(step.level, step.tilesCleared, step.colorBomb);
-    play(sound, sound === 'cascade' ? cascadeRate(step.level) : 1);
+    play(sound, sound === 'drop' ? dropRate(step.level) : 1);
   }
 
   function handleSwap(a: Position, b: Position) {
