@@ -39,6 +39,7 @@ const styles = StyleSheet.create({
   box: {
     flex: 1,
     height: 56,
+    paddingHorizontal: 4,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 12,
